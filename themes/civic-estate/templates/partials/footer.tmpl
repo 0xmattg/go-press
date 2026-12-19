@@ -16,5 +16,6 @@
         <span>{{settingOr $s "company_phone" "+1 212 555 0188"}}</span>
     </div>
     <p class="ce-copyright">{{settingOr $s "footer_text" (printf "© %d %s" currentYear (settingOr $s "site_name" "Civic Estate"))}}</p>
+{{if hasWidgets "footer" .}}<div class="gp-widget-area gp-widget-area--footer">{{widgetArea "footer" .}}</div>{{end}}
 </footer>
 {{end}}

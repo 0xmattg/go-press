@@ -289,6 +289,7 @@ type FileConfig struct {
 	Theme         Config               `toml:"theme"`
 	ContentTypes  []ContentTypeConfig  `toml:"content_types"`
 	MenuLocations []MenuLocationConfig `toml:"menu_locations"`
+	WidgetAreas   []WidgetAreaConfig   `toml:"widget_areas"`
 	PageTemplates []PageTemplateConfig `toml:"page_templates"`
 	Requires      RequiresConfig       `toml:"requires"`
 	// SettingGroups and Settings declare the theme's settings; see
@@ -389,6 +390,14 @@ type TemplateConfig struct {
 type MenuLocationConfig struct {
 	Name  string `toml:"name"`
 	Label string `toml:"label"`
+}
+
+// WidgetAreaConfig declares a widget area ([[widget_areas]] in theme.toml)
+// that templates render with {{widgetArea "name" .}}.
+type WidgetAreaConfig struct {
+	Name        string `toml:"name"`
+	Label       string `toml:"label"`
+	Description string `toml:"description"`
 }
 
 // FileConfigProvider is implemented by themes (via BaseTheme) that carry their

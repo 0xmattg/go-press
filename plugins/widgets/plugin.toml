@@ -1,0 +1,6 @@
+[plugin]
+slug = "widgets"
+name = "Widgets"
+version = "1.0.0"
+description = "Botble-style widget areas: place text, HTML, shortcode, recent posts, categories, tags, menu and search widgets in the sidebars and footers the active theme declares."
+author = "GoPress Team"

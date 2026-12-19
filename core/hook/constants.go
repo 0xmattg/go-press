@@ -29,6 +29,18 @@ const (
 	// markup that matches the surrounding nav semantics, typically a <li>.
 	ThemeHeaderNavAfter = "header.nav.after"
 
+	// WidgetAreaRender is applied by the widgetArea theme function. The
+	// filter value is template.HTML initialized to empty; args[0] is the
+	// area name (a [[widget_areas]] name from theme.toml), args[1] the page
+	// template data and args[2] the *gin.Context when available. The widgets
+	// plugin answers it with the area's widgets.
+	WidgetAreaRender = "theme.widget_area"
+
+	// WidgetAreaHas is applied by the hasWidgets theme function so layouts
+	// can skip an empty sidebar. The filter value is a bool initialized to
+	// false; args are the same as WidgetAreaRender.
+	WidgetAreaHas = "theme.widget_area.has"
+
 	// ThemeHeadEnd is emitted by themes immediately before the closing </head>
 	// tag. The filter value is template.HTML initialized to empty; args[0] is
 	// the current page template data. Use it to inject analytics scripts,

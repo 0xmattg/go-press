@@ -11,6 +11,7 @@
         <div class="tt-richtext">{{doShortcode .Post.Content $}}</div>
     </article>
     <aside class="tt-detail-aside">
+{{widgetArea "sidebar" .}}
         <h3>Related journal</h3>
         {{range .Related}}<a href="{{langPrefixURL $.Ctx (contentURL . "post")}}">{{.Title}} <span>→</span></a>{{end}}
     </aside>

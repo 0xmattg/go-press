@@ -11,5 +11,6 @@
         <a href="{{langPrefixURL $.Ctx (archiveURL "post")}}">Developers</a>
         <a href="{{langPrefixURL $.Ctx "/contact"}}">Contact</a>
     </div>
+{{if hasWidgets "footer" .}}<div class="gp-widget-area gp-widget-area--footer">{{widgetArea "footer" .}}</div>{{end}}
 </footer>
 {{end}}

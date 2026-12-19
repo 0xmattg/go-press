@@ -75,5 +75,6 @@
             <p>&copy; {{with .Settings.footer_copyright_text}}{{with $.Settings.company_year}}{{.}} {{end}}{{.}}{{else}}{{settingOr .Settings "company_year" (printf "%d" currentYear)}} {{settingOr .Settings "site_name" "Hurricane Techs"}}{{end}}</p>
         </div>
     </div>
+{{if hasWidgets "footer" .}}<div class="gp-widget-area gp-widget-area--footer">{{widgetArea "footer" .}}</div>{{end}}
 </footer>
 {{end}}

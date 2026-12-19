@@ -36,6 +36,8 @@ func stubFuncs() template.FuncMap {
 		"responsiveImagePriority": html,
 		"safeHTML":                html,
 		"doShortcode":             html,
+		"widgetArea":              html,
+		"hasWidgets":              boolFn,
 		"isMenuURLActive":         boolFn,
 		"isLoggedIn":              boolFn,
 		"loginURL":                str,

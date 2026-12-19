@@ -24,5 +24,6 @@
     </div>
   </div>
   <div class="ss-shell ss-footer-bottom"><span>© {{settingOr .Ctx .Settings "site_name" "Starter Shop"}}</span><span>{{T .Ctx "footer.powered"}}</span></div>
+{{if hasWidgets "footer" .}}<div class="gp-widget-area gp-widget-area--footer">{{widgetArea "footer" .}}</div>{{end}}
 </footer>
 {{end}}

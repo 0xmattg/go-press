@@ -150,3 +150,14 @@ template = "page"
 [[page_templates]]
 name = "Full-width Page"
 template = "page-full-width"
+
+# Widget areas managed from Admin → Appearance → Widgets (widgets plugin).
+[[widget_areas]]
+name = "sidebar"
+label = "Sidebar"
+description = "Shown beside blog posts."
+
+[[widget_areas]]
+name = "footer"
+label = "Footer"
+description = "Shown at the bottom of every page."

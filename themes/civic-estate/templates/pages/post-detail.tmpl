@@ -11,6 +11,7 @@
         <div class="ce-richtext">{{doShortcode .Post.Content $}}</div>
     </article>
     <aside class="ce-detail-aside">
+{{widgetArea "sidebar" .}}
         <h3>Related articles</h3>
         {{range .Related}}<a href="{{langPrefixURL $.Ctx (contentURL . "post")}}">{{.Title}} <span>→</span></a>{{end}}
     </aside>

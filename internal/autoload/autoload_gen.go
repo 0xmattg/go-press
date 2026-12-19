@@ -31,4 +31,5 @@ import (
 	_ "github.com/0xmattg/go-press/plugins/metamask-identity"
 	_ "github.com/0xmattg/go-press/plugins/multilang"
 	_ "github.com/0xmattg/go-press/plugins/seo-extras"
+	_ "github.com/0xmattg/go-press/plugins/widgets"
 )

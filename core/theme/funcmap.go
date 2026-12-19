@@ -54,6 +54,8 @@ func CommonFuncMap() template.FuncMap {
 		},
 		// stripShortcodes removes registered shortcodes, for excerpts.
 		"stripShortcodes": func(s string) string { return s },
+		"widgetArea":      func(string, ...interface{}) template.HTML { return "" },
+		"hasWidgets":      func(string, ...interface{}) bool { return false },
 		"lower":           strings.ToLower,
 		"upper":           strings.ToUpper,
 		"settingOr": func(m map[string]string, key, def string) string {

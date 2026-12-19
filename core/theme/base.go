@@ -414,6 +414,12 @@ func (b *BaseTheme) BaseFuncMap() template.FuncMap {
 			}
 		}
 		if hooks := b.App.HookBus(); hooks != nil {
+			engineFuncs["widgetArea"] = func(area string, data ...interface{}) template.HTML {
+				return renderWidgetArea(hooks, area, data)
+			}
+			engineFuncs["hasWidgets"] = func(area string, data ...interface{}) bool {
+				return areaHasWidgets(hooks, area, data)
+			}
 			engineFuncs["renderHook"] = func(name string, data interface{}, extra ...interface{}) template.HTML {
 				if name == "" {
 					return ""

@@ -42,5 +42,6 @@
         </div>
         <p class="tt-copyright">{{settingOr $s "footer_text" (printf "© %d %s" currentYear (settingOr $s "site_name" "TerraTrail"))}}</p>
     </div>
+{{if hasWidgets "footer" .}}<div class="gp-widget-area gp-widget-area--footer">{{widgetArea "footer" .}}</div>{{end}}
 </footer>
 {{end}}

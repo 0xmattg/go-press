@@ -1,0 +1,67 @@
+{{define "content"}}
+<div class="content-header">
+    <div class="content-header-left">
+        <h2>{{X $ "plugin.widgets.title" "Widgets"}}</h2>
+    </div>
+</div>
+<p style="margin:-.25rem 0 1rem;color:var(--text-muted);font-size:.85rem;">{{X $ "plugin.widgets.intro" "Widgets fill the areas your theme declares. Themes print an area with {{widgetArea \"name\" .}}."}}</p>
+
+{{$types := .Types}}
+{{range .Areas}}
+<section class="card" style="margin-bottom:1.25rem;" aria-labelledby="area-{{.Name}}">
+    <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;">
+        <div>
+            <h3 id="area-{{.Name}}" style="margin:0;">{{.Label}} <code style="font-size:.75rem;">{{.Name}}</code>
+                {{if .Undeclared}}<span class="badge badge-draft">{{X $ "plugin.widgets.area.undeclared" "Not used by the active theme"}}</span>{{end}}
+            </h3>
+            {{if .Description}}<small style="color:var(--text-muted);">{{.Description}}</small>{{end}}
+        </div>
+        <form method="POST" action="/admin/widgets" style="display:flex;gap:.5rem;align-items:center;">
+            <input type="hidden" name="area" value="{{.Name}}">
+            <label class="sr-only" for="type-{{.Name}}">{{X $ "plugin.widgets.add.type" "Widget type"}}</label>
+            <select id="type-{{.Name}}" name="type" required>
+                {{range $types}}<option value="{{.Name}}" title="{{.Description}}">{{.Label}}</option>{{end}}
+            </select>
+            <button type="submit" class="btn btn-sm btn-primary">{{X $ "plugin.widgets.add" "Add widget"}}</button>
+        </form>
+    </div>
+    {{if .Widgets}}
+    <table class="data-table">
+        <thead><tr>
+            <th>{{X $ "plugin.widgets.col.title" "Title"}}</th>
+            <th>{{X $ "plugin.widgets.col.type" "Type"}}</th>
+            <th>{{X $ "plugin.widgets.col.language" "Language"}}</th>
+            <th>{{X $ "plugin.widgets.col.status" "Status"}}</th>
+            <th style="text-align:right;">{{X $ "plugin.widgets.col.actions" "Actions"}}</th>
+        </tr></thead>
+        <tbody>
+        {{range $i, $w := .Widgets}}
+        <tr>
+            <td><a href="/admin/widgets/{{$w.ID}}">{{if $w.Title}}{{$w.Title}}{{else}}<em>{{X $ "plugin.widgets.untitled" "(no title)"}}</em>{{end}}</a></td>
+            <td>{{$w.TypeLabel}}{{if not $w.Known}} <span class="badge badge-draft">{{X $ "plugin.widgets.type.missing" "type unavailable"}}</span>{{end}}</td>
+            <td>{{if $w.Language}}{{$w.Language}}{{else}}{{X $ "plugin.widgets.language.all" "All"}}{{end}}</td>
+            <td>{{if $w.Active}}<span class="badge badge-active">{{X $ "plugin.widgets.status.active" "Active"}}</span>{{else}}<span class="badge badge-draft">{{X $ "plugin.widgets.status.inactive" "Hidden"}}</span>{{end}}</td>
+            <td style="text-align:right;white-space:nowrap;">
+                <form method="POST" action="/admin/widgets/{{$w.ID}}/move" style="display:inline;">
+                    <input type="hidden" name="dir" value="up">
+                    <button type="submit" class="btn btn-sm btn-secondary" aria-label="{{X $ "plugin.widgets.move.up" "Move up"}}">↑</button>
+                </form>
+                <form method="POST" action="/admin/widgets/{{$w.ID}}/move" style="display:inline;">
+                    <input type="hidden" name="dir" value="down">
+                    <button type="submit" class="btn btn-sm btn-secondary" aria-label="{{X $ "plugin.widgets.move.down" "Move down"}}">↓</button>
+                </form>
+                <a href="/admin/widgets/{{$w.ID}}" class="btn btn-sm btn-secondary" style="text-decoration:none;">{{X $ "plugin.widgets.edit" "Edit"}}</a>
+                <form method="POST" action="/admin/widgets/{{$w.ID}}/delete" style="display:inline;">
+                    <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('{{X $ "plugin.widgets.delete.confirm" "Delete this widget?"}}')">{{X $ "plugin.widgets.delete" "Delete"}}</button>
+                </form>
+            </td>
+        </tr>
+        {{end}}
+        </tbody>
+    </table>
+    {{else}}
+    <div class="card-body"><p class="empty-msg">{{X $ "plugin.widgets.area.empty" "No widgets in this area yet."}}</p></div>
+    {{end}}
+</section>
+{{end}}
+{{end}}

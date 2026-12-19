@@ -17,5 +17,6 @@
         </div>
     </div>
     <div class="mj-shell mj-footer-meta"><span>&copy; {{currentYear}} {{settingOr .Settings "about_author_name" "Independent Author"}}</span><span>{{T .Ctx "footer.powered"}}</span></div>
+{{if hasWidgets "footer" .}}<div class="gp-widget-area gp-widget-area--footer">{{widgetArea "footer" .}}</div>{{end}}
 </footer>
 {{end}}

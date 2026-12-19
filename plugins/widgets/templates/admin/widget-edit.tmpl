@@ -1,0 +1,75 @@
+{{define "content"}}
+<div class="content-header">
+    <div class="content-header-left">
+        <a href="/admin/widgets" class="btn btn-secondary btn-sm" style="text-decoration:none;">← {{X $ "plugin.widgets.back" "Back to widgets"}}</a>
+        <h2>{{X $ "plugin.widgets.edit.heading" "Edit widget: %s" .Type.Label}}</h2>
+    </div>
+</div>
+
+{{if not .Known}}
+<div class="card"><div class="card-body"><p class="empty-msg">{{X $ "plugin.widgets.edit.unknown" "The plugin that provides this widget type is not active. The widget stays hidden until it is enabled again."}}</p></div></div>
+{{else}}
+<div class="card settings-shell">
+    <form method="POST" action="/admin/widgets/{{.Widget.ID}}" class="settings-form">
+        {{if .Type.Description}}<p style="margin:0 0 1rem;color:var(--text-muted);font-size:.85rem;">{{.Type.Description}}</p>{{end}}
+        <div class="settings-grid">
+            <div class="form-group settings-item">
+                <label for="w-title">{{X $ "plugin.widgets.field.title" "Title"}}</label>
+                <input type="text" id="w-title" name="title" value="{{.Widget.Title}}" maxlength="255">
+                <small>{{X $ "plugin.widgets.field.title_help" "Shown above the widget. Leave empty to hide the heading."}}</small>
+            </div>
+            <div class="form-group settings-item">
+                <label for="w-area">{{X $ "plugin.widgets.field.area" "Area"}}</label>
+                <select id="w-area" name="area">
+                    {{$cur := .Widget.Area}}
+                    {{range .Areas}}<option value="{{.Name}}" {{if eq .Name $cur}}selected{{end}}>{{.Label}} ({{.Name}})</option>{{end}}
+                </select>
+            </div>
+            <div class="form-group settings-item">
+                <label for="w-language">{{X $ "plugin.widgets.field.language" "Language"}}</label>
+                <input type="text" id="w-language" name="language" value="{{.Widget.Language}}" maxlength="16" placeholder="en, vi, zh-CN">
+                <small>{{X $ "plugin.widgets.field.language_help" "Leave empty to show the widget in every language."}}</small>
+            </div>
+            <div class="form-group settings-item">
+                <label><input type="checkbox" name="active" value="1" {{if .Widget.Active}}checked{{end}}> {{X $ "plugin.widgets.field.active" "Visible on the site"}}</label>
+            </div>
+        </div>
+
+        {{if .Fields}}
+        <section class="settings-section">
+            <h3 class="settings-section-title">{{X $ "plugin.widgets.settings" "Settings"}}</h3>
+            <div class="settings-grid">
+            {{range .Fields}}
+                <div class="form-group settings-item"{{if eq .Kind "textarea"}} style="grid-column:1/-1;"{{end}}>
+                {{if eq .Kind "checkbox"}}
+                    <label><input type="checkbox" name="setting_{{.Name}}" value="1" {{if eq .Value "1"}}checked{{end}}> {{.Label}}</label>
+                {{else}}
+                    <label for="s-{{.Name}}">{{.Label}}</label>
+                    {{if eq .Kind "textarea"}}
+                    <textarea id="s-{{.Name}}" name="setting_{{.Name}}" rows="8" maxlength="20000">{{.Value}}</textarea>
+                    {{else if eq .Kind "select"}}
+                    {{$v := .Value}}
+                    <select id="s-{{.Name}}" name="setting_{{.Name}}">
+                        <option value="">—</option>
+                        {{range .Options}}<option value="{{.Value}}" {{if eq .Value $v}}selected{{end}}>{{.Label}}</option>{{end}}
+                    </select>
+                    {{else if eq .Kind "number"}}
+                    <input type="number" id="s-{{.Name}}" name="setting_{{.Name}}" value="{{.Value}}" min="0">
+                    {{else}}
+                    <input type="text" id="s-{{.Name}}" name="setting_{{.Name}}" value="{{.Value}}" maxlength="255">
+                    {{end}}
+                {{end}}
+                {{if .Help}}<small>{{.Help}}</small>{{end}}
+                </div>
+            {{end}}
+            </div>
+        </section>
+        {{end}}
+
+        <div style="margin-top:1rem;">
+            <button type="submit" class="btn btn-primary">{{X $ "plugin.widgets.save" "Save widget"}}</button>
+        </div>
+    </form>
+</div>
+{{end}}
+{{end}}

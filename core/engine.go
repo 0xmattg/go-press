@@ -80,6 +80,7 @@ import (
 	coreTheme "github.com/0xmattg/go-press/core/theme"
 	"github.com/0xmattg/go-press/core/updatecheck"
 	"github.com/0xmattg/go-press/core/user"
+	"github.com/0xmattg/go-press/core/widget"
 	"github.com/0xmattg/go-press/core/worker"
 	"github.com/0xmattg/go-press/pkg/logger"
 	"github.com/0xmattg/go-press/pkg/middleware"
@@ -152,15 +153,18 @@ type Engine struct {
 	// Shortcodes expands [name]...[/name] tags in rendered content. Plugins
 	// register handlers on activate and unregister them on deactivate.
 	Shortcodes *shortcode.Registry
-	Options    *option.Store
-	Menus      *menu.Store
-	RBAC       *user.RBAC
-	Cache      *cache.Manager
-	Workers    *worker.Pool
-	Sched      *worker.Scheduler
-	Mail       *coreMail.Service
-	Updates    *updatecheck.Service
-	Audit      *audit.Service
+	// Widgets is the catalog of widget types extensions offer for theme
+	// widget areas; the widgets plugin stores and renders the instances.
+	Widgets *widget.Registry
+	Options *option.Store
+	Menus   *menu.Store
+	RBAC    *user.RBAC
+	Cache   *cache.Manager
+	Workers *worker.Pool
+	Sched   *worker.Scheduler
+	Mail    *coreMail.Service
+	Updates *updatecheck.Service
+	Audit   *audit.Service
 	// Market fetches and verifies the extension market catalog. It is set by
 	// BuildAndBootstrap and is never nil there; check Market.Enabled before
 	// offering market features.
@@ -336,6 +340,7 @@ func New(cfg *config.Config, db *gorm.DB) *Engine {
 		Hooks:      hookBus,
 		Registry:   content.NewRegistry(),
 		Shortcodes: newShortcodeRegistry(),
+		Widgets:    widget.NewRegistry(),
 		Options:    option.NewStore(db),
 		Menus:      menu.NewStore(db, hookBus),
 		RBAC:       user.NewRBAC(),
@@ -1227,6 +1232,19 @@ func (e *Engine) ActiveThemePageTemplates() []coreTheme.PageTemplateConfig {
 		if fp, ok := t.(coreTheme.FileConfigProvider); ok {
 			if cfg := fp.FileConfig(); cfg != nil {
 				return cfg.PageTemplates
+			}
+		}
+	}
+	return nil
+}
+
+// ActiveThemeWidgetAreas returns the widget areas the active theme declares
+// ([[widget_areas]] in theme.toml). Returns nil when the theme declares none.
+func (e *Engine) ActiveThemeWidgetAreas() []coreTheme.WidgetAreaConfig {
+	if t := e.ActiveTheme(); t != nil {
+		if fp, ok := t.(coreTheme.FileConfigProvider); ok {
+			if cfg := fp.FileConfig(); cfg != nil {
+				return cfg.WidgetAreas
 			}
 		}
 	}
