@@ -12,7 +12,7 @@
             {{if .Showcase.Client}}<span><strong>Client</strong>{{.Showcase.Client}}</span>{{end}}
             {{if .Showcase.Location}}<span><strong>Location</strong>{{.Showcase.Location}}</span>{{end}}
         </div>
-        <div class="ce-richtext">{{safeHTML .Showcase.Description}}</div>
+        <div class="ce-richtext">{{doShortcode .Showcase.Description $}}</div>
     </article>
     <aside class="ce-detail-aside">
         <h3>Related listings</h3>

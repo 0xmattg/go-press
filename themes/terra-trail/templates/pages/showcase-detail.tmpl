@@ -12,7 +12,7 @@
             {{if .Showcase.Client}}<span><strong>Guide</strong>{{.Showcase.Client}}</span>{{end}}
             {{if .Showcase.Location}}<span><strong>Region</strong>{{.Showcase.Location}}</span>{{end}}
         </div>
-        <div class="tt-richtext">{{safeHTML .Showcase.Description}}</div>
+        <div class="tt-richtext">{{doShortcode .Showcase.Description $}}</div>
     </article>
     <aside class="tt-detail-aside">
         <h3>Related destinations</h3>

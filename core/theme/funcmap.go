@@ -47,8 +47,15 @@ func CommonFuncMap() template.FuncMap {
 		"safeHTML": func(s string) template.HTML {
 			return template.HTML(content.SanitizeHTML(s))
 		},
-		"lower": strings.ToLower,
-		"upper": strings.ToUpper,
+		// doShortcode sanitizes s like safeHTML and then expands registered
+		// shortcodes. Without an engine it only sanitizes.
+		"doShortcode": func(s string, _ ...interface{}) template.HTML {
+			return template.HTML(content.SanitizeHTML(s))
+		},
+		// stripShortcodes removes registered shortcodes, for excerpts.
+		"stripShortcodes": func(s string) string { return s },
+		"lower":           strings.ToLower,
+		"upper":           strings.ToUpper,
 		"settingOr": func(m map[string]string, key, def string) string {
 			if m != nil {
 				if v, ok := m[key]; ok && v != "" {

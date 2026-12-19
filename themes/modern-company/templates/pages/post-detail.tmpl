@@ -53,7 +53,7 @@
                 </div>
                 {{end}}
                 <div class="post-body">
-                    {{safeHTML .Post.Content}}
+                    {{doShortcode .Post.Content $}}
                 </div>
                 {{if .Post.Tags}}
                 <div class="post-tags">

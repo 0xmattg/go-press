@@ -27,7 +27,7 @@
     <div class="container">
         {{if .Item.Content}}
         <div class="post-body" style="max-width:820px;margin:0 auto 32px;">
-            {{safeHTML .Item.Content}}
+            {{doShortcode .Item.Content $}}
         </div>
         {{end}}
         {{$embed := index .Item.Meta "embed_code"}}

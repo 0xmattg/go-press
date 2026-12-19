@@ -75,6 +75,7 @@ import (
 	"github.com/0xmattg/go-press/core/option"
 	"github.com/0xmattg/go-press/core/plugin"
 	"github.com/0xmattg/go-press/core/rewrite"
+	"github.com/0xmattg/go-press/core/shortcode"
 	"github.com/0xmattg/go-press/core/taxonomy"
 	coreTheme "github.com/0xmattg/go-press/core/theme"
 	"github.com/0xmattg/go-press/core/updatecheck"
@@ -148,15 +149,18 @@ type Engine struct {
 	// REST APIs, and front-end rendering.
 	Hooks    *hook.Bus
 	Registry *content.Registry
-	Options  *option.Store
-	Menus    *menu.Store
-	RBAC     *user.RBAC
-	Cache    *cache.Manager
-	Workers  *worker.Pool
-	Sched    *worker.Scheduler
-	Mail     *coreMail.Service
-	Updates  *updatecheck.Service
-	Audit    *audit.Service
+	// Shortcodes expands [name]...[/name] tags in rendered content. Plugins
+	// register handlers on activate and unregister them on deactivate.
+	Shortcodes *shortcode.Registry
+	Options    *option.Store
+	Menus      *menu.Store
+	RBAC       *user.RBAC
+	Cache      *cache.Manager
+	Workers    *worker.Pool
+	Sched      *worker.Scheduler
+	Mail       *coreMail.Service
+	Updates    *updatecheck.Service
+	Audit      *audit.Service
 	// Market fetches and verifies the extension market catalog. It is set by
 	// BuildAndBootstrap and is never nil there; check Market.Enabled before
 	// offering market features.
@@ -329,14 +333,15 @@ func New(cfg *config.Config, db *gorm.DB) *Engine {
 		Config: cfg,
 		DB:     db,
 
-		Hooks:    hookBus,
-		Registry: content.NewRegistry(),
-		Options:  option.NewStore(db),
-		Menus:    menu.NewStore(db, hookBus),
-		RBAC:     user.NewRBAC(),
-		Cache:    cacheMgr,
-		Workers:  wp,
-		Sched:    sched,
+		Hooks:      hookBus,
+		Registry:   content.NewRegistry(),
+		Shortcodes: newShortcodeRegistry(),
+		Options:    option.NewStore(db),
+		Menus:      menu.NewStore(db, hookBus),
+		RBAC:       user.NewRBAC(),
+		Cache:      cacheMgr,
+		Workers:    wp,
+		Sched:      sched,
 
 		Mail:  coreMail.NewService(cfg.Mail, hookBus),
 		Audit: audit.NewService(db),

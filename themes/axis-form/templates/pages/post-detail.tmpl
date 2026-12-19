@@ -8,7 +8,7 @@
 <section class="af-detail-layout">
     <article class="af-detail-card">
         {{if .Post.ImageURL}}<div class="af-detail-media">{{responsiveImagePriority .Post.ImageURL .Post.Title "" "(max-width: 768px) 100vw, 62vw"}}</div>{{end}}
-        <div class="af-richtext">{{safeHTML .Post.Content}}</div>
+        <div class="af-richtext">{{doShortcode .Post.Content $}}</div>
     </article>
     <aside class="af-detail-aside">
         <h3>Related articles</h3>

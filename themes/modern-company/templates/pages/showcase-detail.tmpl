@@ -33,7 +33,7 @@
                 </div>
                 {{end}}
                 <div class="detail-body">
-                    {{safeHTML .Showcase.Description}}
+                    {{doShortcode .Showcase.Description $}}
                 </div>
                 {{if .Tags}}
                 <div class="post-tags">

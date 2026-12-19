@@ -5,7 +5,7 @@
     {{if $p.ImageURL}}<figure class="mj-article-hero mj-shell">{{responsiveImagePriority $p.ImageURL $p.Title "" "(max-width: 1280px) 100vw, 1200px"}}</figure>{{end}}
     <div class="mj-article-layout mj-shell">
         <aside class="mj-article-aside"><div class="mj-author-mini"><span>{{authorInitials (settingOr .Settings "about_author_name" "Alex Morgan")}}</span><div><strong>{{settingOr .Settings "about_author_name" "Alex Morgan"}}</strong><small>{{settingOr .Settings "about_author_role" "Independent writer"}}</small></div></div><a href="#article-end">{{T .Ctx "post.skip_end"}} &#8595;</a></aside>
-        <div class="mj-richtext mj-reading-shell">{{safeHTML $p.Content}}<div id="article-end" class="mj-article-end"><span></span></div>{{if .Tags}}<div class="mj-tag-list">{{range .Tags}}<a href="{{langPrefixURL $.Ctx (printf "/tag/%s" .Slug)}}">#{{.Name}}</a>{{end}}</div>{{end}}</div>
+        <div class="mj-richtext mj-reading-shell">{{doShortcode $p.Content $}}<div id="article-end" class="mj-article-end"><span></span></div>{{if .Tags}}<div class="mj-tag-list">{{range .Tags}}<a href="{{langPrefixURL $.Ctx (printf "/tag/%s" .Slug)}}">#{{.Name}}</a>{{end}}</div>{{end}}</div>
     </div>
 </article>
 <section class="mj-comments mj-reading-shell" id="comments">

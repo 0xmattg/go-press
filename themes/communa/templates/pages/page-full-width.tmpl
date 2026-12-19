@@ -12,7 +12,7 @@
 <section class="cmn-section">
     <div class="cmn-container">
         {{if $p.ImageURL}}<figure class="cmn-page-hero cmn-page-hero-wide">{{responsiveImage $p.ImageURL $p.Title "" "100vw" "lazy"}}</figure>{{end}}
-        <div class="cmn-richtext cmn-richtext-wide">{{safeHTML $p.Content}}</div>
+        <div class="cmn-richtext cmn-richtext-wide">{{doShortcode $p.Content $}}</div>
     </div>
 </section>
 {{end}}

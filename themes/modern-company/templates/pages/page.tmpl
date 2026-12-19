@@ -21,7 +21,7 @@
             </div>
             {{end}}
             <div class="post-body">
-                {{safeHTML .Item.Content}}
+                {{doShortcode .Item.Content $}}
             </div>
             {{$embed := index .Item.Meta "embed_code"}}
             {{if $embed}}

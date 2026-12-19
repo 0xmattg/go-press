@@ -8,7 +8,7 @@
 <section class="ce-detail-layout">
     <article class="ce-detail-card">
         {{if .Service.ImageURL}}<div class="ce-detail-media">{{responsiveImagePriority .Service.ImageURL .Service.Title "" "(max-width: 768px) 100vw, 62vw"}}</div>{{end}}
-        <div class="ce-richtext">{{safeHTML .Service.Description}}</div>
+        <div class="ce-richtext">{{doShortcode .Service.Description $}}</div>
     </article>
     <aside class="ce-detail-aside">
         <h3>More services</h3>

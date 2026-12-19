@@ -45,7 +45,7 @@
             <div class="detail-content">
                 <h2>{{.Product.Title}}</h2>
                 <div class="detail-body">
-                    {{safeHTML .Product.Description}}
+                    {{doShortcode .Product.Description $}}
                 </div>
                 {{if .Tags}}
                 <div class="post-tags">

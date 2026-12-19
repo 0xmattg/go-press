@@ -4,6 +4,7 @@
 package theme
 
 import (
+	"context"
 	"fmt"
 	"html/template"
 	"io/fs"
@@ -96,6 +97,13 @@ type CommentApp interface {
 // RBAC internals.
 type PublicSubmissionApp interface {
 	PublicSubmissionService() *content.PublicSubmissionService
+}
+
+// ShortcodeApp is optional: it expands and strips registered shortcodes for
+// the doShortcode and stripShortcodes template functions.
+type ShortcodeApp interface {
+	RenderShortcodes(ctx context.Context, content string, data any) template.HTML
+	StripShortcodes(content string) string
 }
 
 // PublicAuthorizationApp exposes provider-neutral RBAC checks for front-end

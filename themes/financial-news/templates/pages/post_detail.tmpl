@@ -15,7 +15,7 @@
                 {{responsiveImagePriority .Item.ImageURL .Title "article-detail-hero" "(max-width: 768px) 100vw, 70vw"}}
                 {{end}}
                 <div class="article-detail-body">
-                    {{safeHTML .Item.Content}}
+                    {{doShortcode .Item.Content $}}
                 </div>
                 {{if .Tags}}
                 <div class="article-detail-tags">

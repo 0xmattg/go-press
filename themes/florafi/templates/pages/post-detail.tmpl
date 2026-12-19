@@ -18,7 +18,7 @@
                 {{if .Post.Category.Name}}<span>{{.Post.Category.Name}}</span>{{end}}
                 <time>{{formatDate .Post.PublishedAt}}</time>
             </div>
-            <div class="ff-richtext">{{safeHTML .Post.Content}}</div>
+            <div class="ff-richtext">{{doShortcode .Post.Content $}}</div>
             {{if .Post.Tags}}<div class="ff-chip-cloud">{{range .Post.Tags}}<a href="{{langPrefixURL $.Ctx (printf "/tag/%s" .Slug)}}">{{.Name}}</a>{{end}}</div>{{end}}
             <a class="ff-outline-btn" href="{{langPrefixURL $.Ctx (archiveURL "post")}}">← {{T $.Ctx "btn_back_blog"}}</a>
         </article>

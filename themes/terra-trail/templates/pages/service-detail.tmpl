@@ -8,7 +8,7 @@
 <section class="tt-detail-layout">
     <article class="tt-detail-card">
         {{if .Service.ImageURL}}<div class="tt-detail-media">{{responsiveImagePriority .Service.ImageURL .Service.Title "" "(max-width: 768px) 100vw, 62vw"}}</div>{{end}}
-        <div class="tt-richtext">{{safeHTML .Service.Description}}</div>
+        <div class="tt-richtext">{{doShortcode .Service.Description $}}</div>
     </article>
     <aside class="tt-detail-aside">
         <h3>More transport</h3>

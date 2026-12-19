@@ -29,6 +29,7 @@
 package theme
 
 import (
+	"context"
 	"fmt"
 	"html/template"
 	"io/fs"
@@ -400,6 +401,12 @@ func (b *BaseTheme) BaseFuncMap() template.FuncMap {
 				return seo.RenderHead(meta)
 			}
 		}
+		if sa, ok := b.App.(ShortcodeApp); ok {
+			engineFuncs["doShortcode"] = func(s string, data ...interface{}) template.HTML {
+				return renderShortcodes(sa, s, data)
+			}
+			engineFuncs["stripShortcodes"] = sa.StripShortcodes
+		}
 		ms := b.App.MenuStore()
 		if ms != nil {
 			engineFuncs["menuByLocation"] = func(location string) *menu.Menu {
@@ -626,6 +633,20 @@ func badgeUserID(id interface{}) (uint, bool) {
 		return 0, false
 	}
 	return uint(n), n > 0
+}
+
+// renderShortcodes sanitizes untrusted content first, then expands
+// shortcodes, whose handlers own the escaping of what they emit.
+func renderShortcodes(sa ShortcodeApp, s string, data []interface{}) template.HTML {
+	var pageData interface{}
+	if len(data) > 0 {
+		pageData = data[0]
+	}
+	ctx := context.Background()
+	if c := templateGinContext(pageData); c != nil && c.Request != nil {
+		ctx = c.Request.Context()
+	}
+	return sa.RenderShortcodes(ctx, content.SanitizeHTML(s), pageData)
 }
 
 func templateGinContext(data interface{}) *gin.Context {

@@ -23,7 +23,7 @@
 
     <div class="cmn-container cmn-article-shell">
         <div class="cmn-article-body cmn-richtext">
-            {{safeHTML $p.Content}}
+            {{doShortcode $p.Content $}}
         </div>
         {{if .Tags}}
         <div class="cmn-tag-row cmn-tag-row-lg">

@@ -22,7 +22,7 @@
                 {{if .Showcase.Location}}<span><strong>{{T $.Ctx "label_location"}}</strong>{{.Showcase.Location}}</span>{{end}}
             </div>
             {{end}}
-            <div class="ff-richtext">{{safeHTML .Showcase.Description}}</div>
+            <div class="ff-richtext">{{doShortcode .Showcase.Description $}}</div>
             {{if .Tags}}<div class="ff-chip-cloud">{{range .Tags}}<a href="{{langPrefixURL $.Ctx (printf "/tag/%s" .Slug)}}">{{.Name}}</a>{{end}}</div>{{end}}
             <div class="ff-action-row"><a class="ff-pill-btn" href="{{langPrefixURL $.Ctx "/contact"}}">{{T $.Ctx "btn_start_project"}} <span>→</span></a><a class="ff-outline-btn" href="{{langPrefixURL $.Ctx (archiveURL "showcase")}}">{{T $.Ctx "btn_back_projects"}}</a></div>
         </article>

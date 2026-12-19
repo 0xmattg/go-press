@@ -16,7 +16,7 @@
         <article class="ff-detail-content">
             <span class="ff-kicker">Business workflow</span>
             <h2>{{.Service.Title}}</h2>
-            <div class="ff-richtext">{{safeHTML .Service.Description}}</div>
+            <div class="ff-richtext">{{doShortcode .Service.Description $}}</div>
             {{if .Tags}}<div class="ff-chip-cloud">{{range .Tags}}<a href="{{langPrefixURL $.Ctx (printf "/tag/%s" .Slug)}}">{{.Name}}</a>{{end}}</div>{{end}}
             <div class="ff-action-row"><a class="ff-pill-btn" href="{{langPrefixURL $.Ctx "/contact"}}">{{T $.Ctx "btn_contact_us"}} <span>→</span></a><a class="ff-outline-btn" href="{{langPrefixURL $.Ctx (archiveURL "service")}}">{{T $.Ctx "btn_back_services"}}</a></div>
         </article>
