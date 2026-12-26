@@ -289,10 +289,11 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
     padding-bottom: .55rem;
     border-left: 4px solid currentColor;
 }
-.admin-notice-critical { background: #fee2e2; color: #991b1b; border-left-color: #dc2626; }
-.admin-notice-warning { background: #fef3c7; color: #92400e; border-left-color: #d97706; }
-.admin-notice-info { background: #eff6ff; color: #1e40af; border-left-color: var(--primary); }
-.admin-notice-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* --notice-ink is the text color, which the "Got it" button fills with. */
+.admin-notice-critical { --notice-ink: #991b1b; background: #fee2e2; color: var(--notice-ink); border-left-color: #dc2626; }
+.admin-notice-warning { --notice-ink: #92400e; background: #fef3c7; color: var(--notice-ink); border-left-color: #d97706; }
+.admin-notice-info { --notice-ink: #1e40af; background: #eff6ff; color: var(--notice-ink); border-left-color: var(--primary); }
+.admin-notice-body { flex: 1; min-width: 0; line-height: 1.6; overflow-wrap: anywhere; }
 .admin-notice-category {
     display: inline-block;
     margin-right: .45rem;
@@ -305,11 +306,14 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
     line-height: 1.35;
     vertical-align: 1px;
 }
-.admin-notice-title { font-weight: 600; }
-.admin-notice-message { margin: .2rem 0 0; white-space: pre-line; }
+.admin-notice-title { margin-right: .5rem; font-weight: 600; }
+/* The message starts on its own line and the link follows its last word, so
+   a short notice takes two lines. The space between them belongs to the
+   message: a link that wraps then starts at the left edge. */
+.admin-notice-message { display: inline; margin: 0 .5rem 0 0; white-space: pre-line; }
+.admin-notice-message::before { content: "\A"; }
 .admin-notice-link {
     display: inline-block;
-    margin-top: .25rem;
     color: inherit;
     font-weight: 600;
     text-decoration: underline;
@@ -320,10 +324,23 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .admin-notice-actions {
     display: flex;
     flex-shrink: 0;
+    align-self: center;
     align-items: center;
     gap: .35rem;
 }
-.admin-notice-ack { white-space: nowrap; }
+.admin-notice .admin-notice-ack {
+    border-color: currentColor;
+    background: rgba(255, 255, 255, .55);
+    color: inherit;
+    font-family: inherit;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.admin-notice .admin-notice-ack:hover:not(:disabled) {
+    border-color: var(--notice-ink);
+    background: var(--notice-ink);
+    color: #fff;
+}
 .admin-notice-snooze {
     width: 1.75rem;
     height: 1.75rem;
@@ -342,7 +359,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .admin-notice-ack:focus-visible,
 .admin-notice-snooze:focus-visible,
 .admin-notices-more > summary:focus-visible {
-    outline: 2px solid currentColor;
+    outline: 2px solid var(--notice-ink, currentColor);
     outline-offset: 2px;
     opacity: 1;
 }

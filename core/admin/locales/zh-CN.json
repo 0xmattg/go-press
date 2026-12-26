@@ -380,6 +380,7 @@
   "error.request_failed": "请求失败",
   "error.update_failed": "更新失败: %s",
   "error.user_required": "用户名、邮箱和密码为必填项",
+  "error.password_too_long": "密码太长。最多 72 个字母、数字或符号，一个汉字算 3 个。",
   "error.menu_title_required": "请输入链接标题",
   "error.menu_url_required": "请输入URL",
   "error.not_found": "未找到",
