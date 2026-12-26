@@ -101,6 +101,10 @@ func (a *Auth) SecureCookies() bool {
 	return a != nil && a.secureCookies
 }
 
+// MaxPasswordBytes is the longest password HashPassword accepts, in bytes of
+// UTF-8 text: bcrypt cannot use more.
+const MaxPasswordBytes = 72
+
 // HashPassword hashes a plaintext password using bcrypt.
 func HashPassword(password string) (string, error) {
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)

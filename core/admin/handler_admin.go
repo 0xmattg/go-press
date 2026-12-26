@@ -65,33 +65,29 @@ func (h *Handler) optInModules(lang string) []PluginInfo {
 	return mods
 }
 
+// SettingUpdate saves the system settings form. It checks the whole form
+// first and writes every change in one transaction, so a value that fails or
+// a write error leaves all settings as they were.
 func (h *Handler) SettingUpdate(c *gin.Context) {
 	if !h.checkPermission(c, "setting", "update") {
 		return
 	}
 	adminLang := h.svc.AdminLanguage()
+	fail := func(message string) {
+		c.Redirect(http.StatusFound, "/admin/settings?error="+url.QueryEscape(message))
+	}
 	// new_key adds a custom option. It cannot create or overwrite one that
 	// core manages: those have their own fields and pages, which check
 	// their own capabilities and rules (switching themes, activating
 	// plugins, developer mode).
 	newKey := strings.TrimSpace(c.PostForm("new_key"))
 	if newKey != "" && coreOwnedOption(newKey) {
-		c.Redirect(http.StatusFound, "/admin/settings?error="+url.QueryEscape(adminT(adminLang, "error.setting_key_reserved")))
+		fail(adminT(adminLang, "error.setting_key_reserved"))
 		return
 	}
-	items := h.svc.GetAllSettings(adminLang)
-	for _, s := range items {
-		if s.Key != "site_icon" || s.ReadOnly {
-			continue
-		}
-		newValue := c.PostForm(s.Key)
-		if err := h.svc.SyncSiteIcon(newValue); err != nil {
-			c.Redirect(http.StatusFound, "/admin/settings?error="+url.QueryEscape(err.Error()))
-			return
-		}
-		break
-	}
-	for _, s := range items {
+
+	values := make(map[string]string)
+	for _, s := range h.svc.GetAllSettings(adminLang) {
 		if s.ReadOnly {
 			continue
 		}
@@ -103,15 +99,32 @@ func (h *Handler) SettingUpdate(c *gin.Context) {
 			}
 		}
 		if err := h.validateSystemSettingValue(s.Key, newValue, adminLang); err != nil {
-			c.Redirect(http.StatusFound, "/admin/settings?error="+url.QueryEscape(err.Error()))
+			fail(err.Error())
 			return
 		}
 		if newValue != s.Value {
-			h.svc.UpdateSetting(s.Key, newValue)
+			values[s.Key] = newValue
 		}
 	}
 	if newKey != "" {
-		h.svc.CreateSetting(newKey, c.PostForm("new_value"))
+		values[newKey] = c.PostForm("new_value")
+	}
+
+	// The icon file goes first because an unusable image must reject the
+	// form too. If the write then fails, put the previous icon back.
+	previousIcon, icon := h.svc.GetOption("site_icon"), c.PostForm("site_icon")
+	if err := h.svc.SyncSiteIcon(icon); err != nil {
+		fail(err.Error())
+		return
+	}
+	if err := h.svc.UpdateSettings(values); err != nil {
+		if icon != previousIcon {
+			if restoreErr := h.svc.SyncSiteIcon(previousIcon); restoreErr != nil {
+				log.Printf("restore site icon after a failed settings save: %v", restoreErr)
+			}
+		}
+		fail(adminT(adminLang, "error.update_failed", err.Error()))
+		return
 	}
 	h.invalidatePageCache()
 	h.fireOptionsBulkUpdated(c)
@@ -500,6 +513,11 @@ func (h *Handler) UserCreate(c *gin.Context) {
 		h.renderUserForm(c, nil, gin.H{"Title": adminT(lang, "user.new"), "Error": adminT(lang, "error.user_required")})
 		return
 	}
+	// Before the code check, which uses the code up.
+	if len(password) > user.MaxPasswordBytes {
+		h.renderUserForm(c, nil, gin.H{"Title": adminT(lang, "user.new"), "Error": adminT(lang, "error.password_too_long")})
+		return
+	}
 	// A new super admin needs a code from an account with two-step
 	// verification on.
 	if role == user.RoleSuperAdmin {
@@ -540,10 +558,16 @@ func (h *Handler) UserUpdate(c *gin.Context) {
 		return
 	}
 	lang := h.svc.AdminLanguage()
+	password := c.PostForm("password")
+	// Before the code check, which uses the code up.
+	if len(password) > user.MaxPasswordBytes {
+		h.renderUserForm(c, item, gin.H{"Title": adminT(lang, "user.edit"), "Error": adminT(lang, "error.password_too_long")})
+		return
+	}
 	// Making someone a super admin and setting a password need a code from
 	// an account with two-step verification on.
 	newRole := c.PostForm("role")
-	if (newRole == user.RoleSuperAdmin && item.Role != user.RoleSuperAdmin) || c.PostForm("password") != "" {
+	if (newRole == user.RoleSuperAdmin && item.Role != user.RoleSuperAdmin) || password != "" {
 		if code := h.stepUp(c); code != "" {
 			h.renderUserForm(c, item, gin.H{"Title": adminT(lang, "user.edit"), "Error": adminT(lang, "mfa.error."+code)})
 			return
@@ -557,11 +581,13 @@ func (h *Handler) UserUpdate(c *gin.Context) {
 	// account, and accept any submitted value as the checked state.
 	item.IsActive = c.PostForm("is_active") != ""
 
-	if password := c.PostForm("password"); password != "" {
+	if password != "" {
 		hash, err := user.HashPassword(password)
-		if err == nil {
-			item.PasswordHash = hash
+		if err != nil {
+			h.renderUserForm(c, item, gin.H{"Title": adminT(lang, "user.edit"), "Error": adminT(lang, "error.update_failed", err.Error())})
+			return
 		}
+		item.PasswordHash = hash
 	}
 	if err := h.svc.userRepo.Update(item); err != nil {
 		h.renderUserForm(c, item, gin.H{"Title": adminT(lang, "user.edit"), "Error": adminT(lang, "error.update_failed", err.Error())})

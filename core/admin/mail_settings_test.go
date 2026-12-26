@@ -4,6 +4,7 @@
 package admin
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -82,5 +83,23 @@ func TestUpdateMailSettingsPreservesAndClearsMailKey(t *testing.T) {
 	}
 	if loaded.Mail.Driver != coreMail.DriverStdlib {
 		t.Fatalf("mail driver = %q, want %q", loaded.Mail.Driver, coreMail.DriverStdlib)
+	}
+}
+
+func TestUpdateMailSettingsKeepsRunningConfigWhenTheFileCannotBeWritten(t *testing.T) {
+	t.Parallel()
+
+	blocker := filepath.Join(t.TempDir(), "not-a-directory")
+	if err := os.WriteFile(blocker, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := &config.Config{Mail: config.MailConfig{Host: "smtp.old.example", MailKey: "existing-secret"}}
+	svc := &Service{config: cfg, configPath: filepath.Join(blocker, "config.toml")}
+
+	if err := svc.UpdateMailSettings(map[string]string{"host": "smtp.new.example", "clear_mail_key": "1"}); err == nil {
+		t.Fatal("want an error when the config file cannot be written")
+	}
+	if cfg.Mail.Host != "smtp.old.example" || cfg.Mail.MailKey != "existing-secret" {
+		t.Fatalf("running mail config changed after a failed save: %#v", cfg.Mail)
 	}
 }

@@ -156,3 +156,73 @@ func TestUserUpdateRBACRejectsSubscriberAndAllowsSuperAdmin(t *testing.T) {
 		t.Fatalf("super admin redirect = %q, want success", location)
 	}
 }
+
+func TestUserUpdateRejectsATooLongPassword(t *testing.T) {
+	f := newMFAFixture(t)
+	secret, _, session := f.enroll(1)
+	before, err := f.h.svc.userRepo.FindByID(3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	form := url.Values{
+		"email": {"ed@example.test"}, "display_name": {"Renamed"}, "role": {user.RoleAuthor}, "is_active": {"1"},
+		OTPField: {f.code(secret)},
+	}
+	for name, password := range map[string]string{
+		"73 letters":            strings.Repeat("a", 73),
+		"25 Chinese characters": strings.Repeat("密", 25),
+	} {
+		form.Set("password", password)
+		rec := f.do(mfaRequest{method: http.MethodPost, path: "/admin/users/3/edit", token: session, form: form})
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "password is too long") {
+			t.Fatalf("%s: status = %d location = %q, want the form with an error", name, rec.Code, rec.Header().Get("Location"))
+		}
+		if strings.Contains(rec.Body.String(), password) {
+			t.Errorf("%s: the password was written back to the page", name)
+		}
+		after, err := f.h.svc.userRepo.FindByID(3)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if after.PasswordHash != before.PasswordHash || after.DisplayName != before.DisplayName || after.Role != before.Role {
+			t.Errorf("%s: a rejected save changed the account", name)
+		}
+	}
+
+	// The longest password works, with the same code: the rejected saves
+	// must not have used it up.
+	longest := strings.Repeat("密", 24)
+	form.Set("password", longest)
+	rec := f.do(mfaRequest{method: http.MethodPost, path: "/admin/users/3/edit", token: session, form: form})
+	if rec.Code != http.StatusFound || !strings.Contains(rec.Header().Get("Location"), "success=") {
+		t.Fatalf("72 bytes: status = %d location = %q, want success", rec.Code, rec.Header().Get("Location"))
+	}
+	after, err := f.h.svc.userRepo.FindByID(3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !user.CheckPassword(after.PasswordHash, longest) || after.DisplayName != "Renamed" {
+		t.Error("the new password or name was not saved")
+	}
+}
+
+func TestUserCreateRejectsATooLongPassword(t *testing.T) {
+	f := newMFAFixture(t)
+	secret, _, session := f.enroll(1)
+	form := url.Values{
+		"username": {"newbie"}, "email": {"newbie@example.test"}, "role": {user.RoleSuperAdmin},
+		"password": {strings.Repeat("a", 73)}, OTPField: {f.code(secret)},
+	}
+	rec := f.do(mfaRequest{method: http.MethodPost, path: "/admin/users/new", token: session, form: form})
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "password is too long") {
+		t.Fatalf("status = %d location = %q, want the form with an error", rec.Code, rec.Header().Get("Location"))
+	}
+	if _, err := f.h.svc.userRepo.FindByUsername("newbie"); err == nil {
+		t.Fatal("the account was created")
+	}
+
+	form.Set("password", strings.Repeat("a", 72))
+	if rec := f.do(mfaRequest{method: http.MethodPost, path: "/admin/users/new", token: session, form: form}); rec.Code != http.StatusFound || !strings.Contains(rec.Header().Get("Location"), "success=") {
+		t.Fatalf("72 bytes: status = %d location = %q, want success", rec.Code, rec.Header().Get("Location"))
+	}
+}

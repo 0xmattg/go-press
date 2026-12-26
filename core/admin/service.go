@@ -1010,10 +1010,14 @@ func (s *Service) UpdateMailSettings(form map[string]string) error {
 			return err
 		}
 	}
-	s.config.Mail = cfg
-	if err := config.Save(s.configPath, s.config); err != nil {
+	// The running configuration changes only once the file is written, so a
+	// failed save cannot reach the file through a later one.
+	next := *s.config
+	next.Mail = cfg
+	if err := config.Save(s.configPath, &next); err != nil {
 		return err
 	}
+	s.config.Mail = cfg
 	if s.mailer != nil {
 		s.mailer.SetConfig(cfg)
 	}
@@ -1022,11 +1026,10 @@ func (s *Service) UpdateMailSettings(form map[string]string) error {
 		if form["contact_message_notify"] == "1" {
 			notify = "1"
 		}
-		if err := s.options.Set("mail.notify_contact_message", notify); err != nil {
-			return err
-		}
-		recipients := strings.TrimSpace(form["contact_message_recipients"])
-		if err := s.options.Set("mail.notify_contact_message_recipients", recipients); err != nil {
+		if err := s.options.SetMany(map[string]string{
+			"mail.notify_contact_message":            notify,
+			"mail.notify_contact_message_recipients": strings.TrimSpace(form["contact_message_recipients"]),
+		}); err != nil {
 			return err
 		}
 	}
@@ -1148,16 +1151,10 @@ func (s *Service) FormatAdminDateTimeInput(t time.Time) string {
 	return t.In(s.SiteLocation()).Format("2006-01-02T15:04")
 }
 
-func (s *Service) UpdateSetting(key, value string) {
-	s.options.Set(key, value)
-}
-
+// UpdateSettings writes all values in one transaction: either every one is
+// saved or none is.
 func (s *Service) UpdateSettings(values map[string]string) error {
 	return s.options.SetMany(values)
-}
-
-func (s *Service) CreateSetting(key, value string) {
-	s.options.Set(key, value)
 }
 
 // SyncSiteIcon generates public/favicon.ico from the uploaded image selected
