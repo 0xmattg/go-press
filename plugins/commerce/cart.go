@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -51,6 +52,7 @@ type CartLine struct {
 	ProductID uint
 	Title     string
 	URL       string
+	ImageURL  string // empty when the product has no picture
 	Qty       int
 	UnitPrice int64
 	LineTotal int64
@@ -392,13 +394,36 @@ func (s *CartService) View(c *gin.Context) CartView {
 		}
 		cv.Lines = append(cv.Lines, CartLine{
 			ItemID: it.ID, ProductID: it.ProductContentID, Title: product.title, URL: product.url,
-			Qty: it.Qty, UnitPrice: product.price, LineTotal: line,
+			ImageURL: product.image, Qty: it.Qty, UnitPrice: product.price, LineTotal: line,
 		})
 		cv.Subtotal += line // guarded above
 		cv.ItemCount += it.Qty
 	}
 	cv.Empty = len(cv.Lines) == 0
+	s.localizeProductLinks(c, cv.Lines)
 	return cv
+}
+
+// localizeProductLinks adds the visitor's language to the links of products
+// that have a page in it. A cart keeps its lines when the visitor switches the
+// language, so it can hold products whose page exists only without the prefix.
+func (s *CartService) localizeProductLinks(c *gin.Context, lines []CartLine) {
+	if len(lines) == 0 || s.p.localURL(c, "/") == "/" {
+		return
+	}
+	ids := make([]uint, 0, len(lines))
+	for _, line := range lines {
+		ids = append(ids, line.ProductID)
+	}
+	var local []uint
+	if err := corecontent.ScopedDB(c, s.p.engine.DB.Model(&corecontent.Content{})).Where("id IN ?", ids).Pluck("id", &local).Error; err != nil {
+		return // the links still work, in the default language
+	}
+	for i := range lines {
+		if slices.Contains(local, lines[i].ProductID) {
+			lines[i].URL = s.p.localURL(c, lines[i].URL)
+		}
+	}
 }
 
 // consumeSnapshot removes exactly the quantities that were copied into an
@@ -559,6 +584,7 @@ type cartProduct struct {
 	currency string
 	title    string
 	url      string
+	image    string
 }
 
 func (p *cartProduct) maxQty() int {
@@ -607,7 +633,7 @@ func (s *CartService) loadProduct(productID uint) (*cartProduct, error) {
 		return nil, err
 	}
 
-	product := &cartProduct{data: pd, price: price, currency: currency, title: item.Title}
+	product := &cartProduct{data: pd, price: price, currency: currency, title: item.Title, image: item.ImageURL}
 	if s.p.engine.Rewrite != nil {
 		product.url = s.p.engine.Rewrite.BuildURL("product", item.Slug)
 	}

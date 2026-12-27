@@ -22,6 +22,7 @@ go-press/
 `core/` contains the framework runtime:
 
 - `engine.go`, `bootstrap.go`, `migrate.go`, and `seeder.go` manage startup, migrations, and demo import.
+- `router.go` handles HTTP routing: the language prefix, global middleware, framework and plugin routes, and the hand-over to the active theme.
 - `content/` owns content, metadata, content types, repositories, queries, and request scopes.
 - `agent/` owns protocol-neutral tools, principals, credentials, scope/RBAC
   authorization, execution policy, idempotency, and Agent audit.

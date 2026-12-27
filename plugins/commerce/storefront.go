@@ -36,13 +36,13 @@ func (p *Plugin) renderAddToCart(value interface{}, args ...interface{}) interfa
 		return existing
 	}
 	c := ginArg(args)
-	return existing + buildAddToCartHTML(pid, pd,
+	return existing + buildAddToCartHTML(pid, pd, p.localURL(c, "/cart/add"),
 		p.t(c, "commerce.add_to_cart"), p.t(c, "commerce.out_of_stock"))
 }
 
 // buildAddToCartHTML renders the price block + add-to-cart form (or an
 // out-of-stock notice) for a product. Pure function so it is unit-testable.
-func buildAddToCartHTML(pid uint, pd *ProductData, addLabel, outOfStockLabel string) template.HTML {
+func buildAddToCartHTML(pid uint, pd *ProductData, action, addLabel, outOfStockLabel string) template.HTML {
 	price := pd.PriceAmount
 	struck := ""
 	if pd.SalePriceAmount != nil && *pd.SalePriceAmount > 0 && *pd.SalePriceAmount < pd.PriceAmount {
@@ -60,10 +60,10 @@ func buildAddToCartHTML(pid uint, pd *ProductData, addLabel, outOfStockLabel str
 	if pd.ManageStock && pd.StockStatus != "instock" {
 		out += `<p class="commerce-oos">` + html.EscapeString(outOfStockLabel) + `</p>`
 	} else {
-		out += fmt.Sprintf(`<form method="POST" action="/cart/add" class="commerce-atc-form" style="display:flex;gap:.5rem;align-items:center;margin-top:.5rem;">`+
+		out += fmt.Sprintf(`<form method="POST" action="%s" class="commerce-atc-form" style="display:flex;gap:.5rem;align-items:center;margin-top:.5rem;">`+
 			`<input type="hidden" name="product_id" value="%d">`+
 			`<input type="number" name="qty" value="1" min="1" style="width:64px;">`+
-			`<button type="submit" class="btn btn-primary">%s</button></form>`, pid, html.EscapeString(addLabel))
+			`<button type="submit" class="btn btn-primary">%s</button></form>`, html.EscapeString(action), pid, html.EscapeString(addLabel))
 	}
 	out += `</div>`
 	return template.HTML(out)
@@ -73,16 +73,17 @@ func buildAddToCartHTML(pid uint, pd *ProductData, addLabel, outOfStockLabel str
 // header.nav.after slot, plus a "my orders" link for logged-in customers.
 func (p *Plugin) renderMiniCart(value interface{}, args ...interface{}) interface{} {
 	existing := asHTML(value)
-	n, account := 0, ""
+	n, account, cartURL := 0, "", "/cart"
 	if c := ginArg(args); c != nil {
 		n = p.cart().Count(c)
+		cartURL = p.localURL(c, cartURL)
 		if user.CurrentUser(c) != nil {
-			account = `<li class="commerce-my-orders"><a href="/my-account/orders">` +
+			account = `<li class="commerce-my-orders"><a href="` + html.EscapeString(p.localURL(c, "/my-account/orders")) + `">` +
 				html.EscapeString(p.t(c, "commerce.account.my_orders")) + `</a></li>`
 		}
 	}
 	return existing + template.HTML(account+fmt.Sprintf(
-		`<li class="commerce-mini-cart"><a href="/cart">🛒 <span class="commerce-cart-count">%d</span></a></li>`, n))
+		`<li class="commerce-mini-cart"><a href="%s">🛒 <span class="commerce-cart-count">%d</span></a></li>`, html.EscapeString(cartURL), n))
 }
 
 func firstArg(args []interface{}) interface{} {

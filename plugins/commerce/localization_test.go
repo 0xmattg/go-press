@@ -132,15 +132,25 @@ func TestCommerceCatalogTitleSwitchesLanguage(t *testing.T) {
 	}
 }
 
-func TestCartTemplateSwitchesLanguageWithRequest(t *testing.T) {
-	manager := coreI18n.NewManager("en")
-	manager.LoadLocalesFS(commerceLocaleFS, "locales")
+func cartTemplate(t *testing.T, manager *coreI18n.Manager) *template.Template {
+	t.Helper()
 	tmpl, err := template.New("").Funcs(template.FuncMap{
+		"langPrefixURL": func(_ interface{}, path string) string { return path },
+		"responsiveImage": func(src, _, _, _, _ string) template.HTML {
+			return template.HTML(`<img src="` + template.HTMLEscapeString(src) + `">`)
+		},
 		"T": manager.Translate,
 	}).ParseFiles(filepath.Join("templates", "commerce", "cart.tmpl"))
 	if err != nil {
 		t.Fatal(err)
 	}
+	return tmpl
+}
+
+func TestCartTemplateSwitchesLanguageWithRequest(t *testing.T) {
+	manager := coreI18n.NewManager("en")
+	manager.LoadLocalesFS(commerceLocaleFS, "locales")
+	tmpl := cartTemplate(t, manager)
 
 	for _, tc := range []struct {
 		lang   string
@@ -160,6 +170,29 @@ func TestCartTemplateSwitchesLanguageWithRequest(t *testing.T) {
 		}
 		if got := output.String(); !strings.Contains(got, tc.want) || strings.Contains(got, tc.reject) {
 			t.Fatalf("%s cart output did not switch language: %s", tc.lang, got)
+		}
+	}
+}
+
+func TestCartShowsProductPictures(t *testing.T) {
+	c, _ := gin.CreateTestContext(nil)
+	var output bytes.Buffer
+	if err := cartTemplate(t, coreI18n.NewManager("en")).ExecuteTemplate(&output, "content", gin.H{
+		"Ctx": c, "Cart": CartView{Lines: []CartLine{
+			{Title: "Widget", URL: "/store/widget", ImageURL: "/uploads/widget.jpg"},
+			{Title: "Gadget", URL: "/store/gadget"},
+		}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// The frame stays without a picture so the names line up; themes style it
+	// with :empty, which a single space would break.
+	for _, want := range []string{
+		`href="/store/widget" tabindex="-1" aria-hidden="true"><img src="/uploads/widget.jpg"></a>`,
+		`href="/store/gadget" tabindex="-1" aria-hidden="true"></a>`,
+	} {
+		if !strings.Contains(output.String(), want) {
+			t.Errorf("cart has no %s\n%s", want, output.String())
 		}
 	}
 }

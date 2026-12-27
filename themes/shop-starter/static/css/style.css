@@ -224,6 +224,8 @@ button { color: inherit; }
 /* "Orders cannot be processed right now": keep Commerce's amber, add the theme's heavier weight and a left accent. */
 .commerce-alert-notice { border-left: 4px solid #f0b429 !important; color: var(--ss-ink) !important; font-weight: 700; }
 .commerce-cart-table a { color: var(--ss-accent-dark); font-weight: 700; }
+.commerce-cart-table .commerce-cart-thumb { width: 72px; height: 66px; border-radius: 10px; background: #f0f1f6; }
+.commerce-cart-table .commerce-cart-thumb:empty { background: linear-gradient(135deg, #eeecff, #e7fbf0); }
 
 /* Footer */
 .ss-footer { margin-top: 40px; padding: 64px 0 24px; color: rgba(255,255,255,.7); background: var(--ss-ink); }
@@ -273,6 +275,7 @@ button { color: inherit; }
   .commerce-checkout { grid-template-columns: 1fr !important; }
   .commerce-summary { position: static !important; }
   .commerce-cart-table { display: block; overflow-x: auto; }
+  .commerce-cart-table .commerce-cart-thumb { width: 52px; height: 48px; }
 }
 
 @media (max-width: 560px) {

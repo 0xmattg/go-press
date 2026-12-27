@@ -17,8 +17,9 @@ import (
 
 func TestPaymentActionTemplatesRender(t *testing.T) {
 	funcs := template.FuncMap{
-		"renderHook": func(string, interface{}) template.HTML { return template.HTML(`<div id="gateway-widget"></div>`) },
-		"T":          func(_ interface{}, key string) string { return key },
+		"renderHook":    func(string, interface{}) template.HTML { return template.HTML(`<div id="gateway-widget"></div>`) },
+		"T":             func(_ interface{}, key string) string { return key },
+		"langPrefixURL": func(_ interface{}, path string) string { return path },
 	}
 	expires := time.Date(2026, time.August, 1, 12, 0, 0, 0, time.UTC)
 

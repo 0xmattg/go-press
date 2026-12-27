@@ -1,0 +1,12 @@
+{
+  "login.title": "Sign in",
+  "login.choose_method": "Choose a sign-in method.",
+  "login.continue_with": "Continue with %s",
+  "login.no_methods": "No sign-in methods are currently available.",
+  "login.signed_in_as": "Signed in as %s",
+  "login.sign_out": "Sign out",
+  "login.error.authentication_failed": "Sign-in could not be completed. Please try again.",
+  "login.error.registration_disabled": "This account is not registered and new registrations are currently disabled.",
+  "login.error.identity_conflict": "This identity cannot be used with the requested account.",
+  "login.error.provider_unavailable": "This sign-in method is temporarily unavailable."
+}

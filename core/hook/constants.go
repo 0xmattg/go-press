@@ -89,6 +89,19 @@ const (
 	UserPublicBadges = "user.public_badges"
 )
 
+// URL hooks take part in how core reads the address of a request.
+const (
+	// URLLanguagePrefix asks whether the first path segment of a request is
+	// the prefix of one of the site's languages, as in /zh/cart. The filter
+	// value is a bool, initially false; args[0] is the segment (string).
+	// Return true to claim it. Core then routes the request by the rest of
+	// the path, so pages registered by core and plugins exist in every
+	// language, and records the prefix: read it with i18n.URLLanguage. Core
+	// never asks for addresses that have a single language, such as /admin
+	// and /api. The filter runs before routing on every other request.
+	URLLanguagePrefix = "url.language_prefix"
+)
+
 // Menu hooks are fired by core/menu while resolving or mutating menus. They are
 // intentionally feature-neutral: a plugin may use them for translations,
 // permissions, A/B navigation, cleanup, or other menu-related behavior without

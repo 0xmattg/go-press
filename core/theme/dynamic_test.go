@@ -12,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/0xmattg/go-press/core/content"
+	coreI18n "github.com/0xmattg/go-press/core/i18n"
 )
 
 func TestDynamicArchivePageCandidatesUseRewriteSlug(t *testing.T) {
@@ -165,6 +166,18 @@ func TestArchivePageURLPreservesSearchAndTaxonomyFilters(t *testing.T) {
 	}
 	if got := archivePageURL(c, 1); got != "/zh/store?product_cat=audio&q=headphones" {
 		t.Fatalf("first archive page URL = %q", got)
+	}
+}
+
+// Core takes the language prefix off the path before the theme runs; links to
+// other pages of the list need it back.
+func TestArchivePageURLKeepsTheLanguage(t *testing.T) {
+	c := &gin.Context{}
+	c.Request = coreI18n.WithURLLanguage(httptest.NewRequest("GET", "/zh/store/page/2?q=headphones", nil), "zh")
+	for page, want := range map[int]string{1: "/zh/store?q=headphones", 3: "/zh/store/page/3?q=headphones"} {
+		if got := archivePageURL(c, page); got != want {
+			t.Errorf("page %d: %q, want %q", page, got, want)
+		}
 	}
 }
 

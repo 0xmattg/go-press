@@ -8,7 +8,8 @@ admin and API routes, installer routes, and the active frontend theme.
 
 | Module | Responsibility |
 |---|---|
-| `core/engine.go` | Engine lifecycle, route setup, shutdown, and the shared `App` capability surface. |
+| `core/engine.go` | Engine lifecycle, shutdown, and the shared `App` capability surface. |
+| `core/router.go` | HTTP routing: removes the language prefix, applies global middleware, serves framework and plugin routes, and hands every other path to the active theme. |
 | `core/bootstrap.go` | One-call build and bootstrap orchestration. |
 | `core/migrate.go` | Core's migration module (AutoMigrate baseline plus versioned steps) and plugin migration hooks. |
 | `core/extension/` | Metadata of installed extension packages (`ext_packages`, `ext_site`): versions, current version, status, the site generation, and the cached market catalog. Fetches and verifies the signed market catalog and applies its revocation list to installed packages. |

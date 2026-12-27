@@ -7,7 +7,8 @@ go-press/
 │   └── gendoc/main.go          # Swagger 文档生成工具
 │
 ├── core/                       # ========== 引擎核心 ==========
-│   ├── engine.go               # 引擎生命周期（启动/路由/关停/App 接口/registerCoreTypes）
+│   ├── engine.go               # 引擎生命周期（启动/关停/App 接口/registerCoreTypes）
+│   ├── router.go               # HTTP 路由（语言前缀/全局中间件/框架与插件路由/主题分发）
 │   ├── bootstrap.go            # BuildAndBootstrap 一键式启动编排
 │   ├── migrate.go              # 数据库自动迁移（GORM AutoMigrate）
 │   ├── seeder.go               # 声明式数据种子（TOML 驱动，图片自动下载 + 媒体注册）
@@ -122,7 +123,7 @@ go-press/
 ## Core
 
 `core/` 是框架运行时。`engine.go`、`bootstrap.go`、`migrate.go` 和
-`seeder.go` 负责启动、迁移和数据导入；`content/`、`taxonomy/`、`comment/`
+`seeder.go` 负责启动、迁移和数据导入；`router.go` 负责 HTTP 路由；`content/`、`taxonomy/`、`comment/`
 和 `user/` 提供稳定领域模型；`agent/` 提供协议无关的 Tool Registry、Principal、
 Credential、Executor、幂等与审计；`theme/`、`plugin/` 与 `hook/` 定义公开扩展
 契约；其余目录提供 Rewrite、缓存、媒体、菜单、邮件、API 和安装器等共享服务。

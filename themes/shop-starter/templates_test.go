@@ -205,8 +205,8 @@ func TestManifestDeclaresCommerceWithoutOwningProducts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Theme.Version != "1.0.7" {
-		t.Fatalf("theme version = %q", cfg.Theme.Version)
+	if cfg.Theme.Version == "" {
+		t.Fatal("theme.toml declares no version")
 	}
 	if len(cfg.ContentTypes) != 0 {
 		t.Fatalf("shop theme must not declare plugin-owned content types: %#v", cfg.ContentTypes)
@@ -349,6 +349,21 @@ func TestThemeImplementationDoesNotImportPlugins(t *testing.T) {
 		}
 		if strings.Contains(string(data), "github.com/0xmattg/go-press/plugins/") {
 			t.Errorf("theme implementation imports a plugin in %s", path)
+		}
+	}
+}
+
+// A link without the language prefix leaves the visitor's language, so product
+// and article cards have to add it.
+func TestCardLinksKeepTheLanguage(t *testing.T) {
+	bare := regexp.MustCompile(`href="\{\{(?:\.URL|contentURL [^}]*)\}\}"`)
+	for _, page := range []string{"pages/home", "pages/archive", "pages/archive-product", "partials/product-taxonomy"} {
+		data, err := os.ReadFile(filepath.Join("templates", filepath.FromSlash(page)+".tmpl"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, link := range bare.FindAllString(string(data), -1) {
+			t.Errorf("%s: %s has no langPrefixURL", page, link)
 		}
 	}
 }

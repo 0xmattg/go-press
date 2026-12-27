@@ -1289,8 +1289,8 @@ func archiveSearchQuery(c *gin.Context) string {
 
 // archivePageURL builds a path-style archive pagination URL while carrying the
 // current request's filters (including q) forward. It also works on an existing
-// /page/N URL and preserves language prefixes because it derives the base path
-// from the request rather than a hardcoded content route.
+// /page/N URL and keeps the language prefix, which core takes off the path
+// before the theme sees the request.
 func archivePageURL(c *gin.Context, page int) string {
 	if c == nil || c.Request == nil || c.Request.URL == nil {
 		return "/"
@@ -1298,7 +1298,7 @@ func archivePageURL(c *gin.Context, page int) string {
 	if page < 1 {
 		page = 1
 	}
-	basePath := archiveBasePath(c.Request.URL.Path)
+	basePath := coreI18n.URLLanguagePrefix(c.Request) + archiveBasePath(c.Request.URL.Path)
 	pagePath := basePath
 	if page > 1 {
 		pagePath = strings.TrimRight(basePath, "/") + "/page/" + strconv.Itoa(page)

@@ -48,20 +48,20 @@ func TestCartViewFormatting(t *testing.T) {
 
 func TestBuildAddToCartHTML(t *testing.T) {
 	// In stock, no sale.
-	got := string(buildAddToCartHTML(7, &ProductData{PriceAmount: 1999, Currency: "USD", StockStatus: "instock"}, "Add to cart", "Out of stock"))
-	for _, want := range []string{`name="product_id" value="7"`, "19.99 USD", "Add to cart"} {
+	got := string(buildAddToCartHTML(7, &ProductData{PriceAmount: 1999, Currency: "USD", StockStatus: "instock"}, "/zh/cart/add", "Add to cart", "Out of stock"))
+	for _, want := range []string{`action="/zh/cart/add"`, `name="product_id" value="7"`, "19.99 USD", "Add to cart"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("in-stock missing %q:\n%s", want, got)
 		}
 	}
 	// Sale price struck through, effective price shown.
 	sale := int64(1450)
-	got = string(buildAddToCartHTML(7, &ProductData{PriceAmount: 1999, SalePriceAmount: &sale, Currency: "USD", StockStatus: "instock"}, "Add to cart", "Out of stock"))
+	got = string(buildAddToCartHTML(7, &ProductData{PriceAmount: 1999, SalePriceAmount: &sale, Currency: "USD", StockStatus: "instock"}, "/zh/cart/add", "Add to cart", "Out of stock"))
 	if !strings.Contains(got, "<del") || !strings.Contains(got, "14.50 USD") {
 		t.Errorf("sale rendering wrong:\n%s", got)
 	}
 	// Managed out-of-stock => no add-to-cart form.
-	got = string(buildAddToCartHTML(7, &ProductData{PriceAmount: 1999, Currency: "USD", ManageStock: true, StockStatus: "outofstock"}, "Add to cart", "Out of stock"))
+	got = string(buildAddToCartHTML(7, &ProductData{PriceAmount: 1999, Currency: "USD", ManageStock: true, StockStatus: "outofstock"}, "/zh/cart/add", "Add to cart", "Out of stock"))
 	if strings.Contains(got, "Add to cart") || !strings.Contains(got, "Out of stock") {
 		t.Errorf("out-of-stock should hide the form:\n%s", got)
 	}

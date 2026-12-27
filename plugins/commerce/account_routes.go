@@ -54,7 +54,7 @@ func (p *Plugin) handleOrderTrackingLookup(c *gin.Context) {
 		p.renderTracking(c, number, email, generic)
 		return
 	}
-	c.Redirect(http.StatusFound, "/checkout/complete/"+order.Number+"?key="+order.AccessKey)
+	c.Redirect(http.StatusFound, p.checkoutCompleteURL(c, &order, false))
 }
 
 func (p *Plugin) renderTracking(c *gin.Context, number, email, errMsg string) {

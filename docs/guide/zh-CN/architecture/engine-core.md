@@ -8,7 +8,8 @@ GoPress 引擎是 CMS 的运行时容器，负责装配存储、内容仓储、R
 
 | 模块 | 职责 |
 |---|---|
-| `core/engine.go` | 引擎生命周期、路由装配、优雅关停及共享 `App` 能力接口。 |
+| `core/engine.go` | 引擎生命周期、优雅关停及共享 `App` 能力接口。 |
+| `core/router.go` | HTTP 路由：去掉语言前缀、全局中间件、框架和插件路由，其余路径交给当前主题。 |
 | `core/bootstrap.go` | 一站式构建与启动编排。 |
 | `core/migrate.go` | core 的迁移模块（AutoMigrate 基线加版本化步骤）以及插件迁移的接入。 |
 | `core/extension/` | 已安装扩展包的元数据（`ext_packages`、`ext_site`）：版本、当前版本、状态、站点 generation 和市场目录缓存。拉取并校验签名的市场目录，按其中的撤销列表更新已安装包的状态。 |

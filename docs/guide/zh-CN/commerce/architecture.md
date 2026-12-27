@@ -187,5 +187,12 @@ seeder 在首启种子与后台演示导入后触发此 action。Commerce 监听
 | `commerce.checkout.validate` | filter | `[]string` 错误（非空则中止） |
 | `commerce.order.status_changed` | action | `(order, old, new)`，仅在外围事务提交后发布 |
 | `commerce.product.add_to_cart` | filter | 店面价格 + 加购 HTML 槽位 |
+| `commerce.store.currency` | filter | 商店币种代码；Commerce 未启用时仍是 `""` |
+| `commerce.product.load_data` | filter | `(ctx, tx, []uint)` → `map[uint]map[string]interface{}`，含价格、库存和版本号 |
+| `commerce.product.save_data` | filter | `(ctx, tx, map[string]interface{})` → 新版本号（`uint64`）或错误 |
+
+后三个钩子让其他插件不用 import Commerce 就能读取和保存商品的价格与库存，字段说明见
+`plugins/commerce/product_data_hooks.go`。权限由调用方先检查。把保存商品内容的事务传进来，两边会一起提交。
+版本号过期时不会写入任何数据，返回的错误带有值为 `true` 的 `Conflict()` 方法；重新读取商品后再保存即可。
 
 下一页：[目录 · 购物车 · 订单](catalog-orders.md)。

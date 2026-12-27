@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+
+	coreI18n "github.com/0xmattg/go-press/core/i18n"
 )
 
 const (
@@ -27,6 +29,14 @@ const (
 
 //go:embed templates/login.tmpl
 var publicAuthTemplates embed.FS
+
+//go:embed locales/*.json
+var publicAuthLocales embed.FS
+
+var (
+	publicAuthMessages = coreI18n.LoadFlatMessages(publicAuthLocales, "locales")
+	publicAuthCatalog  = coreI18n.NewCatalog(coreI18n.DefaultUILanguage, publicAuthMessages)
+)
 
 type PublicAuth struct {
 	broker        *IdentityBroker
@@ -149,7 +159,7 @@ func (a *PublicAuth) RegisterRoutes(r *gin.Engine) {
 
 func (a *PublicAuth) loginPage(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
-	returnTo := SafeReturnTo(c.Query("return_to"), "/")
+	returnTo := SafeReturnTo(c.Query("return_to"), coreI18n.URLLanguagePrefix(c.Request)+"/")
 	errorCode := strings.TrimSpace(c.Query("error"))
 	if target, ok := authDialogErrorReturnTo(returnTo, errorCode); ok {
 		c.Redirect(http.StatusSeeOther, target)
@@ -169,16 +179,45 @@ func (a *PublicAuth) loginPage(c *gin.Context) {
 	if a.siteName != nil && strings.TrimSpace(a.siteName()) != "" {
 		name = strings.TrimSpace(a.siteName())
 	}
-	data := struct {
-		SiteName  string
-		ReturnTo  string
-		Providers []providerView
-		User      *PublicUserView
-		Error     string
-	}{SiteName: name, ReturnTo: returnTo, Providers: providers, User: CurrentUserView(c), Error: publicLoginError(errorCode)}
+	data := loginPageData{
+		SiteName: name, ReturnTo: returnTo, Providers: providers, User: CurrentUserView(c),
+		ErrorKey: publicLoginErrorKey(errorCode), Lang: loginPageLanguage(c, returnTo),
+	}
 	c.Status(http.StatusOK)
 	c.Header("Content-Type", "text/html; charset=utf-8")
 	_ = a.template.ExecuteTemplate(c.Writer, "login", data)
+}
+
+type loginPageData struct {
+	SiteName  string
+	ReturnTo  string
+	Providers []providerView
+	User      *PublicUserView
+	ErrorKey  string
+	Lang      string
+}
+
+// T translates the login page, which is core's own and has no theme.
+func (d loginPageData) T(key string, args ...interface{}) string {
+	return publicAuthCatalog.T(d.Lang, key, args...)
+}
+
+// loginPageLanguage is the language of the request, if core has the page in
+// it. Identity providers send visitors back to /login without a language
+// prefix; the page they came from then tells the language.
+func loginPageLanguage(c *gin.Context, returnTo string) string {
+	candidates := []string{c.GetString(coreI18n.CtxKeyLang)}
+	if coreI18n.URLLanguagePrefix(c.Request) == "" {
+		code, _ := coreI18n.SplitURLLanguage(returnTo)
+		candidates = append([]string{code}, candidates...)
+	}
+	for _, code := range candidates {
+		lang := coreI18n.NormalizeLanguage(code, coreI18n.DefaultUILanguage)
+		if _, ok := publicAuthMessages[lang]; ok && code != "" {
+			return lang
+		}
+	}
+	return coreI18n.DefaultUILanguage
 }
 
 func (a *PublicAuth) logout(c *gin.Context) {
@@ -250,12 +289,24 @@ func CurrentUserView(c *gin.Context) *PublicUserView {
 
 func IsLoggedIn(c *gin.Context) bool { return CurrentUser(c) != nil }
 
+// LoginURL is the login page in the visitor's language. It returns them to the
+// current page, in the same language.
 func LoginURL(c *gin.Context) string {
-	returnTo := "/"
-	if c != nil && c.Request != nil {
-		returnTo = SafeReturnTo(c.Request.URL.RequestURI(), "/")
+	prefix := ""
+	if c != nil {
+		prefix = coreI18n.URLLanguagePrefix(c.Request)
 	}
-	return "/login?return_to=" + url.QueryEscape(returnTo)
+	return prefix + "/login?return_to=" + url.QueryEscape(currentPage(c))
+}
+
+// currentPage is the address of the request as the visitor sees it, or the
+// home page when it is not one to return to.
+func currentPage(c *gin.Context) string {
+	if c == nil || c.Request == nil {
+		return "/"
+	}
+	prefix := coreI18n.URLLanguagePrefix(c.Request)
+	return SafeReturnTo(prefix+c.Request.URL.RequestURI(), prefix+"/")
 }
 
 // LoginProviderURL adds the current same-site request as return_to to a
@@ -266,25 +317,16 @@ func LoginProviderURL(beginURL string, c *gin.Context) string {
 	if !isLocalProviderPath(beginURL) {
 		return LoginURL(c)
 	}
-	returnTo := "/"
-	if c != nil && c.Request != nil {
-		returnTo = SafeReturnTo(c.Request.URL.RequestURI(), "/")
-	}
-	return appendReturnTo(beginURL, returnTo)
+	return appendReturnTo(beginURL, currentPage(c))
 }
 
 func LogoutURL() string { return "/logout" }
 
-func publicLoginError(code string) string {
-	switch strings.TrimSpace(code) {
-	case "authentication_failed":
-		return "Sign-in could not be completed. Please try again."
-	case "registration_disabled":
-		return "This account is not registered and new registrations are currently disabled."
-	case "identity_conflict":
-		return "This identity cannot be used with the requested account."
-	case "provider_unavailable":
-		return "This sign-in method is temporarily unavailable."
+// publicLoginErrorKey returns the message for a known error code, or "".
+func publicLoginErrorKey(code string) string {
+	switch code = strings.TrimSpace(code); code {
+	case "authentication_failed", "registration_disabled", "identity_conflict", "provider_unavailable":
+		return "login.error." + code
 	default:
 		return ""
 	}
@@ -296,7 +338,7 @@ func publicLoginError(code string) string {
 // target has already passed SafeReturnTo, and the marker is removed to avoid
 // redirect loops before the allow-listed error code is appended.
 func authDialogErrorReturnTo(returnTo, errorCode string) (string, bool) {
-	if publicLoginError(errorCode) == "" {
+	if publicLoginErrorKey(errorCode) == "" {
 		return "", false
 	}
 	parsed, err := url.Parse(SafeReturnTo(returnTo, "/"))
@@ -314,7 +356,7 @@ func authDialogErrorReturnTo(returnTo, errorCode string) (string, bool) {
 }
 
 // SafeReturnTo accepts only same-site absolute paths and rejects scheme-relative
-// paths, auth endpoints and control characters.
+// paths, auth endpoints (below a language prefix too) and control characters.
 func SafeReturnTo(raw, fallback string) string {
 	fallback = strings.TrimSpace(fallback)
 	if fallback == "" || !strings.HasPrefix(fallback, "/") || strings.HasPrefix(fallback, "//") {
@@ -328,10 +370,18 @@ func SafeReturnTo(raw, fallback string) string {
 	if err != nil || parsed.IsAbs() || parsed.Host != "" || !strings.HasPrefix(parsed.Path, "/") || strings.HasPrefix(parsed.Path, "//") {
 		return fallback
 	}
-	if parsed.Path == "/login" || parsed.Path == "/logout" || strings.HasPrefix(parsed.Path, "/auth/") {
+	path := parsed.Path
+	if code, rest := coreI18n.SplitURLLanguage(path); coreI18n.LooksLikeLanguageCode(code) {
+		path = rest
+	}
+	if isAuthPath(path) {
 		return fallback
 	}
 	return parsed.RequestURI()
+}
+
+func isAuthPath(path string) bool {
+	return path == "/login" || path == "/logout" || strings.HasPrefix(path, "/auth/")
 }
 
 type providerView struct {

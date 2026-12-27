@@ -97,7 +97,7 @@ func main() {
 			return err
 		}
 
-		switcher.Set(engine.Router)
+		switcher.Set(engine.Handler())
 		engine.OnRouterRebuild = switcher.Set
 
 		engineMu.Lock()
@@ -152,7 +152,7 @@ func main() {
 			}
 		}
 
-		switcher.Set(engine.Router)
+		switcher.Set(engine.Handler())
 		engine.OnRouterRebuild = switcher.Set
 
 		engineMu.Lock()
