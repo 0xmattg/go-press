@@ -11,16 +11,73 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
+
+	coreI18n "github.com/0xmattg/go-press/core/i18n"
 )
 
 func TestSafeReturnToRejectsExternalAndAuthPaths(t *testing.T) {
-	for _, raw := range []string{"https://evil.example", "//evil.example", "/auth/provider/callback", "/login", "/logout", "/ok\r\nLocation: https://evil.example"} {
+	for _, raw := range []string{"https://evil.example", "//evil.example", "/auth/provider/callback", "/login", "/logout", "/zh/login", "/zh-CN/logout", "/zh/auth/provider/callback", "/ok\r\nLocation: https://evil.example"} {
 		if got := SafeReturnTo(raw, "/fallback"); got != "/fallback" {
 			t.Errorf("SafeReturnTo(%q) = %q", raw, got)
 		}
 	}
-	if got := SafeReturnTo("/products?page=2", "/"); got != "/products?page=2" {
-		t.Fatalf("safe local path = %q", got)
+	for _, raw := range []string{"/products?page=2", "/zh/products?page=2", "/zh", "/docs/login"} {
+		if got := SafeReturnTo(raw, "/"); got != raw {
+			t.Errorf("SafeReturnTo(%q) = %q, want it unchanged", raw, got)
+		}
+	}
+}
+
+// A visitor who signs in from a Chinese page signs in on a Chinese page and
+// comes back to the one they left.
+func TestLoginURLKeepsTheLanguageOfThePage(t *testing.T) {
+	for _, tc := range []struct{ code, path, login, provider string }{
+		{"zh", "/zh/store?q=a", "/zh/login?return_to=%2Fzh%2Fstore%3Fq%3Da", "/auth/test/start?return_to=%2Fzh%2Fstore%3Fq%3Da"},
+		{"zh", "/zh/login", "/zh/login?return_to=%2Fzh%2F", "/auth/test/start?return_to=%2Fzh%2F"},
+		{"", "/store", "/login?return_to=%2Fstore", "/auth/test/start?return_to=%2Fstore"},
+	} {
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = coreI18n.WithURLLanguage(httptest.NewRequest(http.MethodGet, tc.path, nil), tc.code)
+		if got := LoginURL(c); got != tc.login {
+			t.Errorf("%s: login URL = %q, want %q", tc.path, got, tc.login)
+		}
+		if got := LoginProviderURL("/auth/test/start", c); got != tc.provider {
+			t.Errorf("%s: provider URL = %q, want %q", tc.path, got, tc.provider)
+		}
+	}
+}
+
+func TestPublicLoginPageLanguage(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	auth := NewPublicAuth(nil, nil, NewProviderRegistry(), NewRegistrationPolicy(optionMap{}, NewRBAC()), false, nil)
+	for _, tc := range []struct{ name, siteLang, code, path, lang, text string }{
+		{"default", "en", "", "/login", "en", "Choose a sign-in method."},
+		{"prefix", "zh", "zh", "/zh/login", "zh-CN", "请选择登录方式。"},
+		{"Chinese site", "zh-CN", "", "/login?return_to=/new/arrivals", "zh-CN", "请选择登录方式。"},
+		{"back from a provider", "en", "", "/login?error=authentication_failed&return_to=/zh/cart", "zh-CN", "登录没有完成，请重试。"},
+		{"language core has no page in", "ja", "ja", "/ja/login", "en", "Choose a sign-in method."},
+	} {
+		router := gin.New()
+		router.Use(func(c *gin.Context) { c.Set(coreI18n.CtxKeyLang, tc.siteLang) })
+		auth.RegisterRoutes(router)
+		recorder := httptest.NewRecorder()
+		router.ServeHTTP(recorder, coreI18n.WithURLLanguage(httptest.NewRequest(http.MethodGet, tc.path, nil), tc.code))
+		body := recorder.Body.String()
+		if recorder.Code != http.StatusOK || !strings.Contains(body, `<html lang="`+tc.lang+`">`) || !strings.Contains(body, tc.text) {
+			t.Errorf("%s: status %d, want %s with %q: %s", tc.name, recorder.Code, tc.lang, tc.text, body)
+		}
+	}
+}
+
+func TestLoginPageTranslationsHaveTheSameKeys(t *testing.T) {
+	en, zh := publicAuthMessages["en"], publicAuthMessages["zh-CN"]
+	if len(en) == 0 || len(en) != len(zh) {
+		t.Fatalf("en has %d messages, zh-CN %d", len(en), len(zh))
+	}
+	for key := range en {
+		if zh[key] == "" {
+			t.Errorf("zh-CN has no %s", key)
+		}
 	}
 }
 

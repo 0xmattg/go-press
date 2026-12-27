@@ -128,10 +128,18 @@ func (m *Manager) current() *goi18n.Bundle {
 	return m.bundle.Load()
 }
 
+// bundleTag maps a language code to the tag its messages are filed under.
+// go-i18n reads a message from a single tag, so spellings of one language, such
+// as a theme's zh.json and a site set to zh-CN, have to share one. The bundle's
+// default language counts too: go-i18n matches it even without messages.
+func bundleTag(langCode string) language.Tag {
+	return language.Make(NormalizeLanguage(langCode, DefaultUILanguage))
+}
+
 // rebuildLocked builds a new bundle from all layers and publishes it. Callers
 // hold m.mu.
 func (m *Manager) rebuildLocked() {
-	b := goi18n.NewBundle(language.Make(m.defaultLang))
+	b := goi18n.NewBundle(bundleTag(m.defaultLang))
 	b.RegisterUnmarshalFunc("json", json.Unmarshal)
 	for _, layer := range []messageLayer{m.themeLayer, m.extensionLayer, m.overrideLayer} {
 		langs := make([]string, 0, len(layer))
@@ -146,7 +154,7 @@ func (m *Manager) rebuildLocked() {
 				msg := msg
 				msgs = append(msgs, &msg)
 			}
-			if err := b.AddMessages(language.Make(langCode), msgs...); err != nil {
+			if err := b.AddMessages(bundleTag(langCode), msgs...); err != nil {
 				logger.Warn("i18n: failed to add messages", "lang", langCode, "error", err)
 			}
 		}

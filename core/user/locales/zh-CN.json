@@ -1,0 +1,12 @@
+{
+  "login.title": "登录",
+  "login.choose_method": "请选择登录方式。",
+  "login.continue_with": "使用 %s 继续",
+  "login.no_methods": "目前没有可用的登录方式。",
+  "login.signed_in_as": "当前登录：%s",
+  "login.sign_out": "退出登录",
+  "login.error.authentication_failed": "登录没有完成，请重试。",
+  "login.error.registration_disabled": "这个账号还没有注册，目前也不开放新用户注册。",
+  "login.error.identity_conflict": "这个身份不能用于所请求的账号。",
+  "login.error.provider_unavailable": "这种登录方式暂时不可用。"
+}

@@ -253,6 +253,16 @@ func (p *Plugin) Activate(app plugin.App) {
 		r.Use(p.LanguagePrefixMiddleware())
 	}, 5))
 
+	// 4a. Tell core which URL prefixes are languages, so that it routes
+	// /zh/cart like /cart before any middleware runs.
+	p.hookHandles = append(p.hookHandles, e.Hooks.AddFilter(hook.URLLanguagePrefix, func(value interface{}, args ...interface{}) interface{} {
+		if len(args) == 0 || p.engine == nil || !p.engine.PluginManager.IsActive(PluginName) {
+			return value
+		}
+		code, _ := args[0].(string)
+		return value == true || p.isLanguagePrefix(code)
+	}, 10))
+
 	// 4b. Register standard theme navigation hook. Themes choose the exact
 	// placement by calling {{renderHook "header.nav.after" .}} in templates.
 	p.hookHandles = append(p.hookHandles, e.Hooks.AddFilter(hook.ThemeHeaderNavAfter, func(value interface{}, args ...interface{}) interface{} {
@@ -1083,8 +1093,10 @@ func (p *Plugin) loadDBOverrides() {
 // selector: prefixed URLs use that language and unprefixed URLs use the default
 // language. Cookie/header preferences are only consulted at the site root,
 // where a non-default preference is redirected to its canonical prefix.
-// The middleware strips language prefixes so the rewrite engine sees the
-// language-neutral path (for example, /zh/products becomes /products).
+//
+// Core has normally taken the prefix off before routing and recorded it (see
+// hook.URLLanguagePrefix). Behind a server that uses Engine.Router directly
+// nobody has, so the middleware strips it here and theme pages keep working.
 func (p *Plugin) LanguagePrefixMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		// Self-guard for runtime deactivation: Gin doesn't let us detach
@@ -1127,23 +1139,14 @@ func (p *Plugin) LanguagePrefixMiddleware() gin.HandlerFunc {
 		}
 
 		// Check URL prefix for language code: /en/... /ja/...
-		lang := ""
-		hadLanguagePrefix := false
-		langs, _ := p.repo.ActiveLanguages()
-		for _, l := range langs {
-			prefix := "/" + l.Code + "/"
-			if strings.HasPrefix(path, prefix) || path == "/"+l.Code {
-				lang = l.Code
-				hadLanguagePrefix = true
-				// Strip the language prefix from URL so rewrite engine works normally
-				newPath := strings.TrimPrefix(path, "/"+l.Code)
-				if newPath == "" {
-					newPath = "/"
-				}
-				c.Request.URL.Path = newPath
-				break
+		lang, known := coreI18n.URLLanguage(c.Request)
+		if !known {
+			if code, _ := coreI18n.SplitURLLanguage(path); p.isLanguagePrefix(code) {
+				lang = code
 			}
+			c.Request = coreI18n.WithURLLanguage(c.Request, lang)
 		}
+		hadLanguagePrefix := lang != ""
 
 		// An unprefixed public content URL is always the default-language URL.
 		// Only the site root acts as a preference-aware entry point. This keeps a
@@ -1390,6 +1393,21 @@ func (p *Plugin) isSupported(tag string) bool {
 	return false
 }
 
+// isLanguagePrefix reports whether a path segment is the code of an active
+// language. URLs are case-sensitive: /ZH/ is not a Chinese address.
+func (p *Plugin) isLanguagePrefix(segment string) bool {
+	if segment == "" || p.repo == nil {
+		return false
+	}
+	langs, _ := p.repo.ActiveLanguages()
+	for _, l := range langs {
+		if l.Code == segment {
+			return true
+		}
+	}
+	return false
+}
+
 func (p *Plugin) getDefaultLang() string {
 	if p.repo != nil {
 		if lang, err := p.repo.DefaultLanguage(); err == nil {
@@ -1470,11 +1488,17 @@ func (p *Plugin) resolveTranslatedURL(referer, targetLang string) (string, bool)
 		return sameRefererPath(parsed), false
 	}
 
-	// For archive/list pages, just add or remove the language prefix
-	if targetLang == defaultLang {
-		return path, true
+	// Every other page has the same address in each language. Its query stays:
+	// it may hold the page number, or the key that opens a guest's order.
+	if targetLang != defaultLang {
+		path = "/" + targetLang + path
 	}
-	return "/" + targetLang + path, true
+	query := parsed.Query()
+	query.Del("lang")
+	if encoded := query.Encode(); encoded != "" {
+		path += "?" + encoded
+	}
+	return path, true
 }
 
 // resolveContentTranslation checks if the path matches a detail page pattern

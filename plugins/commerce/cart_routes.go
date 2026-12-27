@@ -49,7 +49,7 @@ func (p *Plugin) handleCartAdd(c *gin.Context) {
 		p.writeCartMutationError(c, err)
 		return
 	}
-	c.Redirect(http.StatusSeeOther, "/cart")
+	c.Redirect(http.StatusSeeOther, p.localURL(c, "/cart"))
 }
 
 func (p *Plugin) handleCartUpdate(c *gin.Context) {
@@ -71,7 +71,7 @@ func (p *Plugin) handleCartUpdate(c *gin.Context) {
 		p.writeCartMutationError(c, err)
 		return
 	}
-	c.Redirect(http.StatusSeeOther, "/cart")
+	c.Redirect(http.StatusSeeOther, p.localURL(c, "/cart"))
 }
 
 func (p *Plugin) handleCartRemove(c *gin.Context) {
@@ -88,7 +88,7 @@ func (p *Plugin) handleCartRemove(c *gin.Context) {
 		p.writeCartMutationError(c, err)
 		return
 	}
-	c.Redirect(http.StatusSeeOther, "/cart")
+	c.Redirect(http.StatusSeeOther, p.localURL(c, "/cart"))
 }
 
 func parseUintForm(c *gin.Context, key string) (uint, error) {

@@ -38,9 +38,9 @@
     <div class="ss-product-grid">
       {{range .Products}}
       <article class="ss-product-card">
-        <a class="ss-product-media" href="{{contentURL . "product"}}">{{if .ImageURL}}{{responsiveImage .ImageURL .Title "" "(max-width:720px) 100vw, (max-width:1100px) 50vw, 25vw" "lazy"}}{{else}}<span class="ss-product-placeholder"></span>{{end}}</a>
+        <a class="ss-product-media" href="{{langPrefixURL $.Ctx (contentURL . "product")}}">{{if .ImageURL}}{{responsiveImage .ImageURL .Title "" "(max-width:720px) 100vw, (max-width:1100px) 50vw, 25vw" "lazy"}}{{else}}<span class="ss-product-placeholder"></span>{{end}}</a>
         <div class="ss-product-body">
-          <h3><a href="{{contentURL . "product"}}">{{.Title}}</a></h3>
+          <h3><a href="{{langPrefixURL $.Ctx (contentURL . "product")}}">{{.Title}}</a></h3>
           {{if .Excerpt}}<p>{{.Excerpt}}</p>{{end}}
           {{renderHook "commerce.product.add_to_cart" . $.Ctx}}
         </div>

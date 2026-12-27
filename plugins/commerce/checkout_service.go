@@ -217,8 +217,8 @@ func (s *CheckoutService) PlaceOrder(c *gin.Context, in CheckoutInput) (*Order, 
 		IdempotencyKey: "start:" + number,
 		// Include the access key so a guest returning from a redirect gateway
 		// (PayPal) can view their order-received page without an account.
-		ReturnURL: base + "/checkout/complete/" + number + "?key=" + order.AccessKey,
-		CancelURL: base + "/checkout",
+		ReturnURL: base + s.p.checkoutCompleteURL(c, order, false),
+		CancelURL: base + s.p.localURL(c, "/checkout"),
 	})
 	if err != nil {
 		if corecommerce.IsDefinitiveStartFailure(err) {

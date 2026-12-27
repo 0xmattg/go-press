@@ -261,7 +261,8 @@ func TestCheckoutUnavailableMessageIsTranslated(t *testing.T) {
 
 func TestCheckoutTemplateDisablesPlaceOrderWithoutGateways(t *testing.T) {
 	tmpl, err := template.New("").Funcs(template.FuncMap{
-		"T": func(_ interface{}, key string) string { return key },
+		"langPrefixURL": func(_ interface{}, path string) string { return path },
+		"T":             func(_ interface{}, key string) string { return key },
 	}).ParseFiles(filepath.Join("templates", "commerce", "checkout.tmpl"))
 	if err != nil {
 		t.Fatal(err)

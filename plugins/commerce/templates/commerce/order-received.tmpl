@@ -35,7 +35,7 @@
       <strong>{{T .Ctx "commerce.common.total"}}: {{.Order.GrandTotalStr}} {{.Order.Currency}}</strong>
     </div>
 
-    <p style="margin-top:1.5rem;"><a href="/store" class="btn">{{T .Ctx "commerce.order.continue_shopping"}}</a> <a href="/order-tracking" class="btn" style="margin-left:.5rem;">{{T .Ctx "commerce.tracking.title"}}</a></p>
+    <p style="margin-top:1.5rem;"><a href="{{langPrefixURL .Ctx "/store"}}" class="btn">{{T .Ctx "commerce.order.continue_shopping"}}</a> <a href="{{langPrefixURL .Ctx "/order-tracking"}}" class="btn" style="margin-left:.5rem;">{{T .Ctx "commerce.tracking.title"}}</a></p>
   </div>
 </section>
 {{end}}

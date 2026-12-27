@@ -99,6 +99,10 @@ func (p *Plugin) Activate(app plugin.App) {
 	p.filters = append(p.filters, e.Hooks.AddFilter(hook.AdminContentFormFields, p.renderMetaBox, 50))
 	p.actions = append(p.actions, e.Hooks.AddAction(hook.AdminContentSaved, p.saveFields, 50))
 
+	// 4c. Product data filters: let other plugins read and write a product's
+	// price and inventory without importing this package.
+	p.registerProductDataHooks(e.Hooks)
+
 	// 5. Payment settler: the idempotent order-state-machine settlement all
 	// gateways funnel through (offline mark-paid, PayPal webhook, crypto poll).
 	p.filters = append(p.filters, corecommerce.SetSettler(e.Hooks, orderSettler{p: p}))

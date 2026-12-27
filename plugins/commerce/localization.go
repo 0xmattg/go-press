@@ -6,6 +6,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	coreI18n "github.com/0xmattg/go-press/core/i18n"
+	coreTheme "github.com/0xmattg/go-press/core/theme"
 )
 
 // commerceLocaleFS keeps the plugin's storefront copy with the plugin. Message
@@ -30,6 +31,15 @@ func (p *Plugin) t(c *gin.Context, key string) string {
 		return key
 	}
 	return p.engine.I18n.Translate(c, key)
+}
+
+// localURL keeps the visitor's language in the address of a storefront page: a
+// page without a language prefix is in the site's default language.
+func (p *Plugin) localURL(c *gin.Context, path string) string {
+	if p == nil || p.engine == nil {
+		return path
+	}
+	return coreTheme.LanguagePrefixURL(c, p.engine.I18n, path)
 }
 
 func (p *Plugin) adminLanguage() string {

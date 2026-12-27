@@ -37,6 +37,40 @@ no subscribers must have no effect.
 | `options.bulk_updated` | After admin saves options in bulk. | None |
 | `engine.shutdown` | During shutdown, after HTTP requests drain and before plugin `Stop` and worker shutdown. | None (`ctx` carries the shutdown deadline) |
 
+## Language Prefix
+
+`url.language_prefix` (`hook.URLLanguagePrefix`) lets a plugin that provides
+languages tell core whether the first path segment of a request is a language
+prefix, such as `zh` in `/zh/cart`. The filter value is a `bool`, initially
+`false`; `args[0]` is the segment (`string`). Return `true` to claim it.
+
+```go
+e.Hooks.AddFilter(hook.URLLanguagePrefix, func(value interface{}, args ...interface{}) interface{} {
+    if len(args) > 0 && args[0] == "zh" {
+        return true
+    }
+    return value
+}, 10)
+```
+
+- Core takes a claimed prefix off **before** Gin chooses a route. Core and
+  plugins register `/cart` once and `/zh/cart` works; do not register a copy per
+  language.
+- Read the language of a request with `i18n.URLLanguage(c.Request)`.
+  `i18n.URLLanguagePrefix(c.Request)` returns the prefix, such as `/zh`.
+  Handlers, and middleware after the redirect rules, see `c.Request.URL.Path`
+  without the prefix.
+- Links, form actions, and redirects must add the prefix themselves: use
+  `langPrefixURL` in templates, and put the result of `i18n.URLLanguagePrefix`
+  in front of the path in Go code.
+- `/admin`, `/api`, `/auth`, `/static`, `/swagger`, `/health`, `/readyz`,
+  `/sitemap.xml`, `/robots.txt`, and `/favicon.ico` have a single address. They
+  take no prefix, and core does not run the filter for them.
+- The filter runs on every other request, so do not query the database in it.
+
+If you write your own entry point, give `engine.Handler()` to the HTTP server
+instead of `engine.Router`. Otherwise the prefix is not removed before routing.
+
 ## Theme Template Slots
 
 Plugins contribute local frontend HTML through semantic slots declared by the

@@ -140,3 +140,40 @@ func TestConcurrentUpdatesAndLocalization(t *testing.T) {
 	close(stop)
 	wg.Wait()
 }
+
+// A theme ships zh.json, a plugin's file is read as zh-CN, and a site may use
+// either code. All of them are the same Chinese, whatever the default language.
+func TestLayersOfOneLanguageAreReadTogether(t *testing.T) {
+	for _, defaultLang := range []string{"en", "zh", "zh-CN"} {
+		for _, themeFile := range []string{"zh", "zh-CN"} {
+			m := NewManager(defaultLang)
+			m.LoadThemeLocalesFS(fstest.MapFS{
+				"locales/en.json":                {Data: []byte(`{"theme":"theme en","edited":"theme en"}`)},
+				"locales/" + themeFile + ".json": {Data: []byte(`{"theme":"theme zh","edited":"theme zh"}`)},
+				"locales/zh-TW.json":             {Data: []byte(`{"theme":"theme tw"}`)},
+			})
+			m.LoadLocalesFS(fstest.MapFS{
+				"l/en.json": {Data: []byte(`{"plugin":"plugin en"}`)},
+				"l/zh.json": {Data: []byte(`{"plugin":"plugin zh"}`)},
+			}, "l")
+			m.AddMessages("zh", []*goi18n.Message{{ID: "edited", Other: "edited zh"}})
+
+			for lang, want := range map[string]map[string]string{
+				"zh":    {"theme": "theme zh", "plugin": "plugin zh", "edited": "edited zh"},
+				"zh-CN": {"theme": "theme zh", "plugin": "plugin zh", "edited": "edited zh"},
+				"en":    {"theme": "theme en", "plugin": "plugin en", "edited": "theme en"},
+				"zh-TW": {"theme": "theme tw"},
+			} {
+				for id, text := range want {
+					got, err := m.NewLocalizer(lang).Localize(&goi18n.LocalizeConfig{MessageID: id})
+					if err != nil || got != text {
+						t.Errorf("default %s, theme file %s.json, visitor %s: %s = %q (%v), want %q", defaultLang, themeFile, lang, id, got, err, text)
+					}
+				}
+			}
+			if got := m.DefaultLang(); got != defaultLang {
+				t.Errorf("default language = %q, want %q", got, defaultLang)
+			}
+		}
+	}
+}

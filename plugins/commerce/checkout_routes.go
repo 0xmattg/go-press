@@ -60,7 +60,7 @@ func (p *Plugin) renderCheckout(c *gin.Context, cart CartView, errMsg string) {
 	stableCart, checkoutKey, err := p.cart().checkoutSnapshot(c)
 	if err != nil {
 		if errors.Is(err, ErrEmptyCart) {
-			c.Redirect(http.StatusFound, "/cart")
+			c.Redirect(http.StatusFound, p.localURL(c, "/cart"))
 			return
 		}
 		c.String(http.StatusInternalServerError, "%s", p.t(c, "commerce.error.checkout_unavailable"))
@@ -116,7 +116,7 @@ func (p *Plugin) handleCheckoutSubmit(c *gin.Context) {
 	order, action, err := p.checkout().PlaceOrder(c, in)
 	if err != nil {
 		if errors.Is(err, ErrEmptyCart) {
-			c.Redirect(http.StatusFound, "/cart")
+			c.Redirect(http.StatusFound, p.localURL(c, "/cart"))
 			return
 		}
 		p.renderCheckout(c, p.cart().View(c), p.checkoutErrorMessage(c, err))
@@ -132,7 +132,7 @@ func (p *Plugin) handleCheckoutSubmit(c *gin.Context) {
 		c.Redirect(http.StatusFound, typed.URL)
 		return
 	case corecommerce.InlineAction:
-		c.Redirect(http.StatusSeeOther, p.checkoutPayURL(order))
+		c.Redirect(http.StatusSeeOther, p.checkoutPayURL(c, order))
 		return
 	case corecommerce.DisplayAction, corecommerce.CompletedAction:
 		// Continue to the order-received redirect below.
@@ -142,7 +142,7 @@ func (p *Plugin) handleCheckoutSubmit(c *gin.Context) {
 	}
 	// Carry the access key (authorizes the guest view) and placed=1 (shows the
 	// thank-you heading only right after checkout).
-	c.Redirect(http.StatusSeeOther, p.checkoutCompleteURL(order, true))
+	c.Redirect(http.StatusSeeOther, p.checkoutCompleteURL(c, order, true))
 }
 
 // handleCheckoutPay resumes a persisted redirect/inline payment action without
@@ -154,7 +154,7 @@ func (p *Plugin) handleCheckoutPay(c *gin.Context) {
 		return
 	}
 	if order.Status != OrderPending {
-		c.Redirect(http.StatusSeeOther, p.checkoutCompleteURL(order, false))
+		c.Redirect(http.StatusSeeOther, p.checkoutCompleteURL(c, order, false))
 		return
 	}
 	action, ok, reconciling, err := p.checkout().persistedPaymentAction(order)
@@ -163,7 +163,7 @@ func (p *Plugin) handleCheckoutPay(c *gin.Context) {
 		return
 	}
 	if !ok || reconciling {
-		c.Redirect(http.StatusSeeOther, p.checkoutCompleteURL(order, false))
+		c.Redirect(http.StatusSeeOther, p.checkoutCompleteURL(c, order, false))
 		return
 	}
 	switch typed := action.(type) {
@@ -172,7 +172,7 @@ func (p *Plugin) handleCheckoutPay(c *gin.Context) {
 	case corecommerce.InlineAction:
 		p.renderInlinePayment(c, order, typed)
 	default:
-		c.Redirect(http.StatusSeeOther, p.checkoutCompleteURL(order, false))
+		c.Redirect(http.StatusSeeOther, p.checkoutCompleteURL(c, order, false))
 	}
 }
 
@@ -197,12 +197,12 @@ func (p *Plugin) findAuthorizedOrder(c *gin.Context) *Order {
 	return &order
 }
 
-func (p *Plugin) checkoutPayURL(order *Order) string {
-	return "/checkout/pay/" + url.PathEscape(order.Number) + "?key=" + url.QueryEscape(order.AccessKey)
+func (p *Plugin) checkoutPayURL(c *gin.Context, order *Order) string {
+	return p.localURL(c, "/checkout/pay/"+url.PathEscape(order.Number)) + "?key=" + url.QueryEscape(order.AccessKey)
 }
 
-func (p *Plugin) checkoutCompleteURL(order *Order, placed bool) string {
-	value := "/checkout/complete/" + url.PathEscape(order.Number) + "?key=" + url.QueryEscape(order.AccessKey)
+func (p *Plugin) checkoutCompleteURL(c *gin.Context, order *Order, placed bool) string {
+	value := p.localURL(c, "/checkout/complete/"+url.PathEscape(order.Number)) + "?key=" + url.QueryEscape(order.AccessKey)
 	if placed {
 		value += "&placed=1"
 	}
@@ -220,7 +220,7 @@ func (p *Plugin) renderInlinePayment(c *gin.Context, order *Order, action coreco
 		"Order":          *order,
 		"InlineAction":   action,
 		"ClientDataJSON": string(payload),
-		"CompleteURL":    p.checkoutCompleteURL(order, false),
+		"CompleteURL":    p.checkoutCompleteURL(c, order, false),
 		// The version busts browser caches when the script changes.
 		"InlineScriptURL": inlinePaymentScriptPath + "?v=" + url.QueryEscape(p.Version()),
 	}

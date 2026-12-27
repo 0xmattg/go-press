@@ -187,5 +187,13 @@ The seeder fires this action after first-run seeding and admin demo import. Comm
 | `commerce.checkout.validate` | filter | `[]string` errors (non-empty aborts) |
 | `commerce.order.status_changed` | action | `(order, old, new)`, published only after the surrounding transaction commits |
 | `commerce.product.add_to_cart` | filter | storefront price + add-to-cart HTML slot |
+| `commerce.store.currency` | filter | store currency code; stays `""` when Commerce is off |
+| `commerce.product.load_data` | filter | `(ctx, tx, []uint)` → `map[uint]map[string]interface{}` with price, stock and version |
+| `commerce.product.save_data` | filter | `(ctx, tx, map[string]interface{})` → new version (`uint64`) or an error |
+
+The last three let another plugin read and save a product's price and stock without importing Commerce. The fields are
+documented in `plugins/commerce/product_data_hooks.go`. The caller checks permissions first. Pass the transaction that
+saves the product content, so both commit together. A save with an outdated version writes nothing and returns an error
+whose `Conflict()` method returns `true`; reload the product and try again.
 
 Next: [Catalog, Cart & Orders](catalog-orders.md).

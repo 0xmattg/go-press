@@ -15,7 +15,7 @@
         <tbody>
         {{range .Orders}}
           <tr style="border-bottom:1px solid #eef2f7;">
-            <td style="padding:.6rem;"><a href="/my-account/orders/{{.Number}}">{{.Number}}</a></td>
+            <td style="padding:.6rem;"><a href="{{langPrefixURL $.Ctx (printf "/my-account/orders/%s" .Number)}}">{{.Number}}</a></td>
             <td style="padding:.6rem;">{{.StatusLabel}}</td>
             <td style="padding:.6rem;text-align:right;">{{.TotalStr}} {{.Currency}}</td>
             <td style="padding:.6rem;color:#64748b;">{{.CreatedAt}}</td>
@@ -24,7 +24,7 @@
         </tbody>
       </table>
     {{else}}
-      <p style="color:#64748b;margin-top:1rem;">{{T .Ctx "commerce.account.empty"}} <a href="/store">{{T .Ctx "commerce.account.shop_now"}}</a></p>
+      <p style="color:#64748b;margin-top:1rem;">{{T .Ctx "commerce.account.empty"}} <a href="{{langPrefixURL .Ctx "/store"}}">{{T .Ctx "commerce.account.shop_now"}}</a></p>
     {{end}}
   </div>
 </section>

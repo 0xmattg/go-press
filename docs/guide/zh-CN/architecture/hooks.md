@@ -32,6 +32,27 @@ payload；不要把主题私有 struct 或插件 SDK 类型暴露给另一侧。
 | `options.bulk_updated` | admin 批量保存设置后 | 无参 |
 | `engine.shutdown` | 停机时，HTTP 请求排空之后、插件 `Stop` 与 Worker 关闭之前 | 无参（`ctx` 携带停机截止时间） |
 
+## 语言前缀
+
+`url.language_prefix`（`hook.URLLanguagePrefix`）让提供多语言的插件告诉 core：请求路径的第一段是不是语言前缀，例如 `/zh/cart` 里的 `zh`。Filter 的值是 `bool`，初始为 `false`，`args[0]` 是第一段路径（`string`），认领时返回 `true`。
+
+```go
+e.Hooks.AddFilter(hook.URLLanguagePrefix, func(value interface{}, args ...interface{}) interface{} {
+    if len(args) > 0 && args[0] == "zh" {
+        return true
+    }
+    return value
+}, 10)
+```
+
+- 认领后，core 在 Gin 选择路由**之前**去掉前缀。core 和插件只需注册 `/cart`，`/zh/cart` 就能打开，不要再为每种语言各注册一遍。
+- 请求里的语言用 `i18n.URLLanguage(c.Request)` 读取，`i18n.URLLanguagePrefix(c.Request)` 返回 `/zh` 这样的前缀。Handler 和重定向规则之后的中间件看到的 `c.Request.URL.Path` 不含前缀。
+- 页面里的链接、表单地址和跳转地址要自己带上前缀：模板用 `langPrefixURL`，Go 代码把 `i18n.URLLanguagePrefix` 的结果加在路径前面。
+- `/admin`、`/api`、`/auth`、`/static`、`/swagger`、`/health`、`/readyz`、`/sitemap.xml`、`/robots.txt` 和 `/favicon.ico` 只有一个地址，不带语言前缀，core 不会为它们询问这个 Filter。
+- 这个 Filter 在其余每个请求上都会执行，不要在里面查数据库。
+
+自己编写启动入口时，请把 `engine.Handler()` 交给 HTTP 服务器，不要直接使用 `engine.Router`，否则语言前缀不会在选择路由之前去掉。
+
 ## 主题模板插槽
 
 插件通过模板插槽向前台主题贡献局部 HTML，主题在语义位置声明插槽即可。

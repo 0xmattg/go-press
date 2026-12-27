@@ -201,6 +201,48 @@ func TestLanguagePrefixMiddlewareUsesURLAsCanonicalLanguage(t *testing.T) {
 	}
 }
 
+// Core takes the prefix off before routing. The middleware goes by what core
+// found and takes nothing off a second time.
+func TestLanguagePrefixMiddlewareUsesThePrefixCoreFound(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	p, _ := multilangTaxonomyTestPlugin(t)
+	activateMultilangMiddleware(t, p)
+
+	for _, tc := range []struct{ requested, found, path, lang string }{
+		{"/zh/cart", "zh", "/cart", "zh"},
+		{"/zh/zh/cart", "zh", "/zh/cart", "zh"},
+		{"/zh/admin", "", "/zh/admin", "en"},
+		{"/cart", "", "/cart", "en"},
+	} {
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = coreI18n.WithURLLanguage(httptest.NewRequest(http.MethodGet, tc.requested, nil), tc.found)
+		p.LanguagePrefixMiddleware()(c)
+		if c.Request.URL.Path != tc.path || c.GetString(coreI18n.CtxKeyLang) != tc.lang {
+			t.Errorf("%s: path %s in %q, want %s in %s", tc.requested, c.Request.URL.Path, c.GetString(coreI18n.CtxKeyLang), tc.path, tc.lang)
+		}
+	}
+	for code, want := range map[string]bool{"zh": true, "en": true, "ZH": false, "fr": false, "cart": false, "": false} {
+		if got := p.isLanguagePrefix(code); got != want {
+			t.Errorf("isLanguagePrefix(%q) = %v, want %v", code, got, want)
+		}
+	}
+}
+
+// The order page needs its key and a list its page number, in every language.
+func TestLanguageSwitchKeepsTheQuery(t *testing.T) {
+	p, _ := multilangTaxonomyTestPlugin(t)
+	for _, tc := range []struct{ from, to, want string }{
+		{"https://example.test/checkout/complete/A-1?key=secret&placed=1", "zh", "/zh/checkout/complete/A-1?key=secret&placed=1"},
+		{"https://example.test/zh/checkout/complete/A-1?key=secret", "en", "/checkout/complete/A-1?key=secret"},
+		{"https://example.test/cart", "zh", "/zh/cart"},
+		{"https://example.test/?lang=en", "zh", "/zh/"},
+	} {
+		if got, switched := p.resolveTranslatedURL(tc.from, tc.to); got != tc.want || !switched {
+			t.Errorf("%s in %s = %q (%v), want %q", tc.from, tc.to, got, switched, tc.want)
+		}
+	}
+}
+
 func TestLanguagePrefixMiddlewareRedirectsPreferredLanguageOnlyAtRoot(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	p, _ := multilangTaxonomyTestPlugin(t)

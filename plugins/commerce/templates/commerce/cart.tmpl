@@ -5,6 +5,11 @@
     {{if .Cart.Empty}}
       <p style="color:#64748b;">{{T .Ctx "commerce.cart.empty"}}</p>
     {{else}}
+      <style>
+        .commerce-cart-product { display: flex; align-items: center; gap: .75rem; }
+        .commerce-cart-thumb { flex: none; width: 64px; height: 64px; border-radius: 6px; background: #f1f5f9; overflow: hidden; }
+        .commerce-cart-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+      </style>
       <table class="commerce-cart-table" style="width:100%;border-collapse:collapse;margin-top:1rem;">
         <thead>
           <tr style="text-align:left;border-bottom:2px solid #e2e8f0;">
@@ -18,10 +23,16 @@
         <tbody>
         {{range .Cart.Lines}}
           <tr style="border-bottom:1px solid #eef2f7;">
-            <td style="padding:.6rem .5rem;"><a href="{{.URL}}">{{.Title}}</a></td>
+            <td style="padding:.6rem .5rem;">
+              <div class="commerce-cart-product">
+                {{/* The title next to it is the same link, so keyboards and screen readers skip the picture. */}}
+                <a class="commerce-cart-thumb" href="{{.URL}}" tabindex="-1" aria-hidden="true">{{with .ImageURL}}{{responsiveImage . "" "" "64px" "lazy"}}{{end}}</a>
+                <a href="{{.URL}}">{{.Title}}</a>
+              </div>
+            </td>
             <td style="padding:.6rem .5rem;text-align:center;">{{.UnitPriceStr}} {{$.Cart.Currency}}</td>
             <td style="padding:.6rem .5rem;text-align:center;">
-              <form method="POST" action="/cart/update" style="display:flex;gap:.3rem;justify-content:center;align-items:center;">
+              <form method="POST" action="{{langPrefixURL $.Ctx "/cart/update"}}" style="display:flex;gap:.3rem;justify-content:center;align-items:center;">
                 <input type="hidden" name="item_id" value="{{.ItemID}}">
                 <input type="number" name="qty" value="{{.Qty}}" min="0" style="width:60px;">
                 <button type="submit" class="btn btn-sm">{{T $.Ctx "commerce.common.update"}}</button>
@@ -29,7 +40,7 @@
             </td>
             <td style="padding:.6rem .5rem;text-align:center;">{{.LineTotalStr}} {{$.Cart.Currency}}</td>
             <td style="padding:.6rem .5rem;text-align:center;">
-              <form method="POST" action="/cart/remove">
+              <form method="POST" action="{{langPrefixURL $.Ctx "/cart/remove"}}">
                 <input type="hidden" name="item_id" value="{{.ItemID}}">
                 <button type="submit" class="btn btn-sm btn-danger">{{T $.Ctx "commerce.common.remove"}}</button>
               </form>
@@ -42,7 +53,7 @@
         <strong>{{T .Ctx "commerce.common.total"}}: {{.Cart.SubtotalStr}} {{.Cart.Currency}}</strong>
       </div>
       <div style="text-align:right;margin-top:1rem;">
-        <a href="/checkout" class="btn btn-primary">{{T .Ctx "commerce.cart.checkout"}}</a>
+        <a href="{{langPrefixURL .Ctx "/checkout"}}" class="btn btn-primary">{{T .Ctx "commerce.cart.checkout"}}</a>
       </div>
     {{end}}
   </div>
