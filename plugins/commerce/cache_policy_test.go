@@ -24,6 +24,7 @@ func TestCommerceCachePolicyMarksPersonalizedRequestsPrivate(t *testing.T) {
 		{name: "checkout completion", path: "/checkout/complete/ORDER-1", want: true},
 		{name: "tracking", path: "/order-tracking", want: true},
 		{name: "account detail", path: "/my-account/orders/ORDER-1", want: true},
+		{name: "contact form", path: "/contact-seller/42", want: true},
 		{name: "similar public path", path: "/cartoon"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

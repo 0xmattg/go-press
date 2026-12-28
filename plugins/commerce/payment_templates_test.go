@@ -73,7 +73,7 @@ func TestInlinePaymentScriptIsServed(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	p := &Plugin{}
 	router := gin.New()
-	router.GET(inlinePaymentScriptPath, p.handleInlinePaymentScript)
+	router.GET(inlinePaymentScriptPath, p.serveAsset("payment-inline.js", scriptType))
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, inlinePaymentScriptPath+"?v=1", nil))
 	if rec.Code != http.StatusOK || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/javascript") {

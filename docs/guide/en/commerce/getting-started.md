@@ -37,6 +37,7 @@ Products are a normal content type. Under **Content → Products**, create or ed
 
 | Field | Meaning |
 |---|---|
+| How it is sold | Buyers order online (default), or can only contact the seller |
 | SKU | Stock-keeping unit |
 | Price | Regular price (stored as integer minor units) |
 | Sale price | Optional discounted price |
@@ -45,6 +46,8 @@ Products are a normal content type. Under **Content → Products**, create or ed
 | Weight | For shipping |
 
 Saving writes to `product_data` (upsert) and refreshes `product_lookup` (the fast-catalog table). Prices are entered as decimals (`19.99`) and stored as minor units (`1999`).
+
+For a product that cannot be ordered online, choose **Buyers can only contact the seller**. The add-to-cart form becomes a **Contact Seller** button, and the price may stay empty, which shows "Price on request". Each language version is a product of its own and has its own setting. Whether an email is sent, and to whom, follows the contact message notification in **Mail settings**. See [Products sold on inquiry](catalog-orders.md#products-sold-on-inquiry).
 
 ## 5. Configure the store
 

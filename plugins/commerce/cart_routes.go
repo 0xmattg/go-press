@@ -21,6 +21,7 @@ func (p *Plugin) registerStorefrontRoutes(r *gin.Engine) {
 	r.POST("/cart/remove", p.handleCartRemove)
 	p.registerCheckoutRoutes(r)
 	p.registerAccountRoutes(r)
+	p.registerInquiryRoutes(r)
 }
 
 func (p *Plugin) handleCartView(c *gin.Context) {
@@ -108,6 +109,8 @@ func (p *Plugin) writeCartMutationError(c *gin.Context, err error) {
 		status, key = http.StatusNotFound, "commerce.error.product_unavailable"
 	case errors.Is(err, ErrProductDataMissing):
 		status, key = http.StatusUnprocessableEntity, "commerce.error.product_data_missing"
+	case errors.Is(err, ErrProductInquiryOnly):
+		status, key = http.StatusUnprocessableEntity, "commerce.error.inquiry_only"
 	case errors.Is(err, ErrInvalidProductPrice), errors.Is(err, ErrProductCurrencyMismatch):
 		status, key = http.StatusUnprocessableEntity, "commerce.error.invalid_price"
 	case errors.Is(err, ErrInsufficientStock):

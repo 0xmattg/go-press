@@ -15,7 +15,8 @@ import (
 //
 //	{{renderHook "commerce.product.add_to_cart" .Item .Ctx}}
 //
-// commerce fills it with the product's price and an add-to-cart form. The theme
+// commerce fills it with the product's price and an add-to-cart form, or a
+// contact button for a product buyers cannot order online. The theme
 // depends on commerce (theme.toml [requires]) and calls this documented slot; it
 // never imports the plugin — interaction stays core-mediated via renderHook.
 const hookAddToCart = "commerce.product.add_to_cart"
@@ -36,6 +37,11 @@ func (p *Plugin) renderAddToCart(value interface{}, args ...interface{}) interfa
 		return existing
 	}
 	c := ginArg(args)
+	if pd.InquiryOnly() {
+		wantInquiryScript(c)
+		return existing + buildInquiryHTML(pd, p.localURL(c, inquiryURL(pid)),
+			p.t(c, "commerce.inquiry.button"), p.t(c, "commerce.inquiry.price_on_request"))
+	}
 	return existing + buildAddToCartHTML(pid, pd, p.localURL(c, "/cart/add"),
 		p.t(c, "commerce.add_to_cart"), p.t(c, "commerce.out_of_stock"))
 }
@@ -43,20 +49,9 @@ func (p *Plugin) renderAddToCart(value interface{}, args ...interface{}) interfa
 // buildAddToCartHTML renders the price block + add-to-cart form (or an
 // out-of-stock notice) for a product. Pure function so it is unit-testable.
 func buildAddToCartHTML(pid uint, pd *ProductData, action, addLabel, outOfStockLabel string) template.HTML {
-	price := pd.PriceAmount
-	struck := ""
-	if pd.SalePriceAmount != nil && *pd.SalePriceAmount > 0 && *pd.SalePriceAmount < pd.PriceAmount {
-		struck = formatPrice(pd.PriceAmount)
-		price = *pd.SalePriceAmount
-	}
-
 	var out string
 	out += `<div class="commerce-add-to-cart">`
-	out += `<div class="commerce-price">`
-	if struck != "" {
-		out += `<del style="opacity:.6;margin-right:.4rem;">` + html.EscapeString(struck) + `</del>`
-	}
-	out += `<strong>` + html.EscapeString(formatPrice(price)+" "+pd.Currency) + `</strong></div>`
+	out += priceHTML(pd)
 	if pd.ManageStock && pd.StockStatus != "instock" {
 		out += `<p class="commerce-oos">` + html.EscapeString(outOfStockLabel) + `</p>`
 	} else {
@@ -67,6 +62,30 @@ func buildAddToCartHTML(pid uint, pd *ProductData, action, addLabel, outOfStockL
 	}
 	out += `</div>`
 	return template.HTML(out)
+}
+
+// priceHTML renders the price, with the regular price struck through while the
+// product is on sale.
+func priceHTML(pd *ProductData) string {
+	price, struck := pd.PriceAmount, ""
+	if pd.SalePriceAmount != nil && *pd.SalePriceAmount > 0 && *pd.SalePriceAmount < pd.PriceAmount {
+		struck = `<del style="opacity:.6;margin-right:.4rem;">` + html.EscapeString(formatPrice(pd.PriceAmount)) + `</del>`
+		price = *pd.SalePriceAmount
+	}
+	return `<div class="commerce-price">` + struck + `<strong>` + html.EscapeString(formatPrice(price)+" "+pd.Currency) + `</strong></div>`
+}
+
+// buildInquiryHTML renders the price block and the contact button of a product
+// that is sold on inquiry only. The button is a plain link to the form;
+// inquiry.js opens the same form in a dialog.
+func buildInquiryHTML(pd *ProductData, formURL, buttonLabel, noPriceLabel string) template.HTML {
+	price := priceHTML(pd)
+	if pd.PriceAmount <= 0 {
+		price = `<div class="commerce-price"><strong>` + html.EscapeString(noPriceLabel) + `</strong></div>`
+	}
+	return template.HTML(`<div class="commerce-add-to-cart commerce-inquiry-only">` + price +
+		`<div class="commerce-inquiry-action" style="margin-top:.5rem;"><a class="btn btn-primary" href="` + html.EscapeString(formURL) +
+		`" rel="nofollow" aria-haspopup="dialog" data-commerce-inquiry>` + html.EscapeString(buttonLabel) + `</a></div></div>`)
 }
 
 // renderMiniCart appends a cart link with the current item count to the theme's

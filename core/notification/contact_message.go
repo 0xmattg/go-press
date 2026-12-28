@@ -69,7 +69,7 @@ func (n *ContactMessageNotifier) handleContentCreated(ctx context.Context, args 
 		return
 	}
 	item, ok := args[0].(*content.Content)
-	if !ok || item == nil || item.Type != "contact_message" {
+	if !ok || item == nil || item.Type != content.ContactMessageType {
 		return
 	}
 	meta := map[string]string{}
@@ -149,7 +149,7 @@ func (n *ContactMessageNotifier) defaultBody(item *content.Content, meta map[str
 		b.WriteString("\n")
 	}
 	b.WriteString("\nMessage:\n")
-	b.WriteString(item.Content)
+	b.WriteString(content.ContactMessageText(item))
 	if n.siteURL != "" {
 		b.WriteString("\n\nAdmin: ")
 		b.WriteString(n.siteURL)

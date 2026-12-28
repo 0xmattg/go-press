@@ -1,0 +1,45 @@
+{{define "content"}}
+{{/* inquiry.js shows the part marked data-commerce-inquiry-panel in a dialog. */}}
+<link rel="stylesheet" href="{{.StyleURL}}">
+<section class="section">
+  <div class="container" style="max-width:640px;margin:0 auto;padding:2rem 1rem;">
+    <div class="commerce-inquiry" data-commerce-inquiry-panel>
+      <button type="button" class="commerce-inquiry-close" data-commerce-inquiry-close aria-label="{{T .Ctx "commerce.inquiry.close"}}" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      <h1 class="commerce-inquiry-title" id="commerce-inquiry-title" tabindex="-1">{{T .Ctx "commerce.inquiry.title"}}</h1>
+      <div class="commerce-inquiry-product">
+        {{with .Product.Image}}<span class="commerce-inquiry-thumb">{{responsiveImage . "" "" "64px" "lazy"}}</span>{{end}}
+        <div>
+          <a class="commerce-inquiry-name" href="{{.Product.Link}}">{{.Product.Title}}</a>
+          <div class="commerce-inquiry-facts">
+            {{with .Product.SKU}}<span>SKU: {{.}}</span>{{end}}
+            <span>{{if .Product.Price}}{{.Product.Price}}{{else}}{{T .Ctx "commerce.inquiry.price_on_request"}}{{end}}</span>
+          </div>
+        </div>
+      </div>
+      {{if .Sent}}
+      <div class="commerce-inquiry-sent" role="status" tabindex="-1" data-commerce-inquiry-focus>
+        <strong>{{T .Ctx "commerce.inquiry.sent_title"}}</strong>
+        <p>{{T .Ctx "commerce.inquiry.sent_text"}}</p>
+      </div>
+      <a class="btn btn-primary" href="{{.Product.Link}}" data-commerce-inquiry-close>{{T .Ctx "commerce.order.continue_shopping"}}</a>
+      {{else}}
+      <p class="commerce-inquiry-intro">{{T .Ctx "commerce.inquiry.intro"}}</p>
+      {{if .Error}}
+      <div class="commerce-alert" role="alert" tabindex="-1" data-commerce-inquiry-focus style="background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;padding:.8rem 1rem;border-radius:8px;margin:0 0 1rem;">{{.Error}}</div>
+      {{end}}
+      <form method="POST" action="{{.Action}}" class="commerce-inquiry-form" data-commerce-inquiry-form data-failed="{{T .Ctx "commerce.inquiry.error.failed"}}">
+        <div class="commerce-inquiry-fields">
+          <div class="form-group"><label for="inquiry-name">{{T .Ctx "commerce.inquiry.name"}} *</label><input type="text" id="inquiry-name" name="name" value="{{.Form.Name}}" maxlength="100" autocomplete="name" required></div>
+          <div class="form-group"><label for="inquiry-email">{{T .Ctx "commerce.common.email"}} *</label><input type="email" id="inquiry-email" name="email" value="{{.Form.Email}}" maxlength="200" autocomplete="email" required></div>
+          <div class="form-group"><label for="inquiry-phone">{{T .Ctx "commerce.inquiry.phone"}}</label><input type="tel" id="inquiry-phone" name="phone" value="{{.Form.Phone}}" maxlength="50" autocomplete="tel"></div>
+          <div class="form-group"><label for="inquiry-company">{{T .Ctx "commerce.inquiry.company"}}</label><input type="text" id="inquiry-company" name="company" value="{{.Form.Company}}" maxlength="100" autocomplete="organization"></div>
+        </div>
+        <div class="form-group"><label for="inquiry-quantity">{{T .Ctx "commerce.inquiry.quantity"}}</label><input type="text" id="inquiry-quantity" name="quantity" value="{{.Form.Quantity}}" maxlength="100" placeholder="{{T .Ctx "commerce.inquiry.quantity_example"}}"></div>
+        <div class="form-group"><label for="inquiry-message">{{T .Ctx "commerce.inquiry.message"}} *</label><textarea id="inquiry-message" name="message" rows="5" maxlength="2000" required>{{.Form.Message}}</textarea></div>
+        <button type="submit" class="btn btn-primary">{{T .Ctx "commerce.inquiry.send"}}</button>
+      </form>
+      {{end}}
+    </div>
+  </div>
+</section>
+{{end}}

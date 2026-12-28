@@ -172,6 +172,8 @@ Mail is split into two layers: `core/mail` owns message delivery, while notifica
 | `notification.contact_message.subject` | filter | Modify the contact-message subject, value: `string` |
 | `notification.contact_message.body` | filter | Modify the contact-message plain-text body, value: `string` |
 
+A contact message is plain text, but like all content it is stored as HTML: characters such as `'` and `<` are escaped in `item.Content`. Use `content.ContactMessageText(item)` to get the text as the sender typed it. Code that creates a `contact_message` itself must escape the body with `html.EscapeString` first; `CreateContactMessage` does this for you.
+
 Example: add a sales inbox to contact-message notifications:
 
 ```go

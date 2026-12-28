@@ -7,13 +7,15 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/0xmattg/go-press/core/content"
 	"github.com/0xmattg/go-press/pkg/dbprefix"
+	"github.com/0xmattg/go-press/pkg/sqlitetest"
 
-	_ "github.com/mattn/go-sqlite3"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
@@ -22,7 +24,7 @@ func taxonomyTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
 	dbprefix.Set(dbprefix.DefaultPrefix)
 	dsn := "file:" + strings.ReplaceAll(t.Name(), "/", "_") + "?mode=memory&cache=shared&_foreign_keys=1"
-	sqlDB, err := sql.Open("sqlite3", dsn)
+	sqlDB, err := sql.Open(sqlitetest.Driver, dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,9 +41,10 @@ func taxonomyTestDB(t *testing.T) *gorm.DB {
 	for _, stmt := range []string{
 		`CREATE TABLE gp_terms (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, slug TEXT NOT NULL)`,
 		`CREATE TABLE gp_taxonomies (id INTEGER PRIMARY KEY AUTOINCREMENT, term_id INTEGER NOT NULL DEFAULT 0, taxonomy TEXT NOT NULL, description TEXT, parent_id INTEGER, count INTEGER DEFAULT 0)`,
-		`CREATE TABLE gp_contents (id INTEGER PRIMARY KEY, status TEXT NOT NULL, deleted_at DATETIME)`,
+		`CREATE TABLE gp_contents (id INTEGER PRIMARY KEY, type TEXT NOT NULL DEFAULT 'post', status TEXT NOT NULL, published_at DATETIME, deleted_at DATETIME)`,
 		`CREATE TABLE gp_term_relationships (content_id INTEGER NOT NULL, taxonomy_id INTEGER NOT NULL, sort_order INTEGER DEFAULT 0, PRIMARY KEY (content_id, taxonomy_id))`,
 		`CREATE TABLE gp_test_taxonomy_languages (taxonomy_id INTEGER PRIMARY KEY, language_code TEXT NOT NULL)`,
+		`CREATE TABLE gp_test_content_languages (content_id INTEGER PRIMARY KEY, language_code TEXT NOT NULL)`,
 	} {
 		if err := db.Exec(stmt).Error; err != nil {
 			if strings.Contains(err.Error(), "go-sqlite3 requires cgo") {
@@ -185,15 +188,17 @@ func TestContentReferenceCountsUsesCurrentActiveRelationships(t *testing.T) {
 	}
 }
 
-// publicTaxonomyFixture creates two English categories, one Chinese category
-// and an English tag, and attaches them to content 1 and 2.
+// publicTaxonomyFixture creates three English categories, one Chinese category
+// and an English tag, and attaches them to the published posts 1 and 2. The
+// stored counts are wrong on purpose.
 func publicTaxonomyFixture(t *testing.T) (*gorm.DB, *Repository) {
 	t.Helper()
 	db := taxonomyTestDB(t)
 	for _, stmt := range []string{
 		`INSERT INTO gp_terms (id, name, slug) VALUES (1, 'Beta', 'beta'), (2, 'Alpha', 'alpha'), (3, '新闻', 'xinwen'), (4, 'Hot', 'hot'), (5, 'Empty', 'empty')`,
-		`INSERT INTO gp_taxonomies (id, term_id, taxonomy, description, count) VALUES (1, 1, 'category', 'b', 5), (2, 2, 'category', 'a', 9), (3, 3, 'category', '', 7), (4, 4, 'tag', '', 1), (5, 5, 'category', '', 0)`,
+		`INSERT INTO gp_taxonomies (id, term_id, taxonomy, description, count) VALUES (1, 1, 'category', 'b', 5), (2, 2, 'category', 'a', 0), (3, 3, 'category', '', 7), (4, 4, 'tag', '', 1), (5, 5, 'category', '', 9)`,
 		`INSERT INTO gp_test_taxonomy_languages (taxonomy_id, language_code) VALUES (1, 'en'), (2, 'en'), (3, 'zh'), (4, 'en'), (5, 'en')`,
+		`INSERT INTO gp_contents (id, status) VALUES (1, 'published'), (2, 'published')`,
 		`INSERT INTO gp_term_relationships (content_id, taxonomy_id, sort_order) VALUES (1, 2, 1), (1, 1, 0), (1, 3, 0), (1, 4, 0), (2, 2, 0)`,
 	} {
 		if err := db.Exec(stmt).Error; err != nil {
@@ -278,5 +283,110 @@ func TestListPublicContextBoundsOrdersAndHidesEmpty(t *testing.T) {
 	}
 	if _, err := repo.ListPublicContext(ctx, "category", PublicOrderCount, 0, false); err == nil {
 		t.Fatal("zero limit was accepted")
+	}
+}
+
+// countsOf formats rows as "Name(count)" in their order.
+func countsOf(items []Taxonomy) string {
+	out := []string{}
+	for _, item := range items {
+		out = append(out, fmt.Sprintf("%s(%d)", item.Term.Name, item.Count))
+	}
+	return strings.Join(out, ",")
+}
+
+// Counts follow every kind of change to the contents without anything updating
+// them, including a publish time that is reached with no write at all.
+func TestListsCountWhatVisitorsCanOpen(t *testing.T) {
+	db, repo := publicTaxonomyFixture(t)
+	ctx := taxonomyLanguageContext("en")
+	run := func(sql string, args ...interface{}) {
+		t.Helper()
+		if err := db.Exec(sql, args...).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	now := time.Now().UTC()
+	run(`INSERT INTO gp_contents (id, status, published_at, deleted_at) VALUES
+		(3, 'draft', NULL, NULL), (4, 'trash', NULL, NULL), (5, 'published', NULL, '2026-08-01 00:00:00'), (6, 'archived', NULL, NULL)`)
+	run(`INSERT INTO gp_contents (id, status, published_at) VALUES (7, 'published', ?), (8, 'published', ?)`, now.Add(time.Hour), now.Add(-time.Hour))
+	run(`INSERT INTO gp_term_relationships (content_id, taxonomy_id) VALUES (3, 1), (4, 1), (5, 1), (6, 1), (7, 1), (8, 5)`)
+
+	for _, step := range []struct {
+		name, change, all, nonEmpty string
+	}{
+		{"hidden contents do not count; equal counts go by ID", "", "Alpha(2),Beta(1),Empty(1)", "Alpha(2),Beta(1),Empty(1)"},
+		{"publish", `UPDATE gp_contents SET status = 'published' WHERE id IN (3, 6)`, "Beta(3),Alpha(2),Empty(1)", "Beta(3),Alpha(2),Empty(1)"},
+		{"publish time reached", `UPDATE gp_contents SET published_at = '2026-01-01 00:00:00' WHERE id = 7`, "Beta(4),Alpha(2),Empty(1)", "Beta(4),Alpha(2),Empty(1)"},
+		{"take down", `UPDATE gp_contents SET status = 'draft' WHERE id IN (3, 6, 7)`, "Alpha(2),Beta(1),Empty(1)", "Alpha(2),Beta(1),Empty(1)"},
+		{"delete the only post", `UPDATE gp_contents SET deleted_at = '2026-08-01 00:00:00' WHERE id = 8`, "Alpha(2),Beta(1),Empty(0)", "Alpha(2),Beta(1)"},
+		{"move a post to another category", `UPDATE gp_term_relationships SET taxonomy_id = 5 WHERE content_id = 1 AND taxonomy_id = 1`, "Alpha(2),Empty(1),Beta(0)", "Alpha(2),Empty(1)"},
+	} {
+		if step.change != "" {
+			run(step.change)
+		}
+		listed, err := repo.ListByTaxonomyContext(ctx, "category")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := countsOf(listed); got != step.all {
+			t.Errorf("%s: list = %s, want %s", step.name, got, step.all)
+		}
+		public, err := repo.ListPublicContext(ctx, "category", PublicOrderCount, 50, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := countsOf(public); got != step.nonEmpty {
+			t.Errorf("%s: non-empty = %s, want %s", step.name, got, step.nonEmpty)
+		}
+	}
+	if items, err := repo.ListByTaxonomy("tag"); err != nil || countsOf(items) != "Hot(1)" || items[0].TermID != 4 || items[0].Taxonomy != "tag" {
+		t.Fatalf("tags without a scope = %+v, %v", items, err)
+	}
+}
+
+// A category that all languages share counts only the posts of the language of
+// the page. The scope names its column "id" without a table, which must stay
+// unambiguous.
+func TestListsCountInsideTheContentScope(t *testing.T) {
+	db, repo := publicTaxonomyFixture(t)
+	if err := db.Exec(`INSERT INTO gp_test_content_languages (content_id, language_code) VALUES (1, 'en'), (2, 'zh')`).Error; err != nil {
+		t.Fatal(err)
+	}
+	for lang, want := range map[string]string{"en": "Alpha(1),Beta(1),新闻(1)", "zh": "Alpha(1)", "fr": ""} {
+		ctx := content.WithContentScope(context.Background(), func(db *gorm.DB) *gorm.DB {
+			return db.Where("id IN (SELECT content_id FROM gp_test_content_languages WHERE language_code = ?)", lang)
+		})
+		items, err := repo.WithContext(ctx).ListPublicContext(nil, "category", PublicOrderName, 50, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := countsOf(items); got != want {
+			t.Errorf("%s = %s, want %s", lang, got, want)
+		}
+	}
+}
+
+func TestListPublicForTypesCountsOnlyThoseTypes(t *testing.T) {
+	db, repo := publicTaxonomyFixture(t)
+	if err := db.Exec(`UPDATE gp_contents SET type = 'retired' WHERE id = 2`).Error; err != nil {
+		t.Fatal(err)
+	}
+	ctx := taxonomyLanguageContext("en")
+	for _, tc := range []struct {
+		types []string
+		want  string
+	}{
+		{[]string{"post"}, "Beta(1),Alpha(1),Empty(0)"},
+		{[]string{"post", "retired"}, "Alpha(2),Beta(1),Empty(0)"},
+		{nil, "Beta(0),Alpha(0),Empty(0)"},
+	} {
+		items, err := repo.ListPublicForTypesContext(ctx, tc.types, "category", PublicOrderCount, 50, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := countsOf(items); got != tc.want {
+			t.Errorf("types %v = %s, want %s", tc.types, got, tc.want)
+		}
 	}
 }

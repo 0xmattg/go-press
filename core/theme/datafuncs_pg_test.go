@@ -90,12 +90,33 @@ func TestPGDataFunctions(t *testing.T) {
 	if view := b.contentBySlugFunc(en, "product", "scheduled"); view != nil {
 		t.Fatal("scheduled content was returned")
 	}
-	names := []string{}
-	for _, view := range b.taxonomyTermsFunc(en, "category", "order", "name") {
-		names = append(names, fmt.Sprint(view["Name"]))
+	terms := func(c *gin.Context, options ...interface{}) string {
+		names := []string{}
+		for _, view := range b.taxonomyTermsFunc(c, "category", options...) {
+			names = append(names, fmt.Sprintf("%v(%v)", view["Name"], view["Count"]))
+		}
+		return strings.Join(names, ",")
 	}
-	if strings.Join(names, ",") != "Empty,News" {
-		t.Fatalf("categories by name = %v", names)
+	if got := terms(en, "order", "name"); got != "Empty(0),News(2)" {
+		t.Fatalf("categories by name = %s", got)
+	}
+	if got := terms(en, "hide_empty", true); got != "News(2)" {
+		t.Fatalf("categories with contents = %s", got)
+	}
+	if got := terms(dataRequest("zh"), "hide_empty", true); got != "新闻(1)" {
+		t.Fatalf("zh categories with contents = %s", got)
+	}
+	for publishAt, want := range map[string]string{"+ INTERVAL '1 hour'": "News(1)", "- INTERVAL '1 second'": "News(2)"} {
+		if err := db.Exec(`UPDATE gp_contents SET published_at = NOW() `+publishAt+` WHERE id = ?`, idOldPost).Error; err != nil {
+			t.Fatal(err)
+		}
+		if got := terms(dataRequest("en"), "hide_empty", true); got != want {
+			t.Fatalf("a post published at NOW() %s: %s, want %s", publishAt, got, want)
+		}
+	}
+	listed, err := b.App.TaxonomyRepo().ListByTaxonomy("category")
+	if err != nil || len(listed) != 3 || listed[0].Term.Name != "News" || listed[0].Count != 2 {
+		t.Fatalf("categories, most contents first = %+v, %v", listed, err)
 	}
 
 	items, err := content.NewQuery(content.ScopedDB(en, db)).Published().Types([]string{"product", "post"}).OrderStable("published_at", "DESC").Get()

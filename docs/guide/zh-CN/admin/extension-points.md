@@ -230,6 +230,8 @@ GoPress 的邮件能力拆成两层：`core/mail` 只负责邮件对象和 SMTP 
 | `notification.contact_message.subject` | filter | 修改新联系留言通知主题，value: `string` |
 | `notification.contact_message.body` | filter | 修改新联系留言通知正文，value: `string` |
 
+联系留言是纯文本，但和其他内容一样以 HTML 形式存储：`item.Content` 里的 `'`、`<` 等字符是转义过的。要取留言原文，用 `content.ContactMessageText(item)`。自己创建 `contact_message` 时，先用 `html.EscapeString` 转义正文；用 `CreateContactMessage` 则不需要。
+
 示例：把联系留言通知同时发给销售邮箱：
 
 ```go

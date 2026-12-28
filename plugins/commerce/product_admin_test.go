@@ -5,6 +5,7 @@ import (
 	"math"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -120,5 +121,54 @@ func TestSaveFieldsReportsProductPersistenceConflict(t *testing.T) {
 	current, err := repo.GetProductData(77)
 	if err != nil || current.PriceAmount != 1000 {
 		t.Fatalf("product after rejected save = %+v, err=%v", current, err)
+	}
+}
+
+func TestSaveFieldsKeepsHowTheProductIsSold(t *testing.T) {
+	db := commerceTestDB(t)
+	repo := NewRepository(db)
+	plugin := &Plugin{repo: repo}
+	item := &content.Content{ID: 5, Type: "product"}
+	save := func(form map[string]string) []*gin.Error {
+		t.Helper()
+		if stored, err := repo.GetProductData(5); err == nil {
+			form["_commerce_version"] = strconv.FormatUint(stored.Version, 10)
+		}
+		ctx := newFormCtx(form)
+		plugin.saveFields(ctx, ctx, item)
+		return ctx.Errors
+	}
+	mode := func() string {
+		t.Helper()
+		pd, err := repo.GetProductData(5)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return pd.SaleMode
+	}
+
+	if errs := save(map[string]string{"_commerce_price": "10"}); len(errs) != 0 || mode() != SaleModeCart {
+		t.Fatalf("a new product is sold online by default: %q, %v", mode(), errs)
+	}
+	// Without a price: allowed as long as nobody can order the product.
+	if errs := save(map[string]string{"_commerce_sale_mode": SaleModeInquiry}); len(errs) != 0 || mode() != SaleModeInquiry {
+		t.Fatalf("on inquiry: %q, %v", mode(), errs)
+	}
+	if errs := save(map[string]string{"_commerce_sku": "A"}); len(errs) != 0 || mode() != SaleModeInquiry {
+		t.Fatalf("a form without the field changed it: %q, %v", mode(), errs)
+	}
+	if errs := save(map[string]string{"_commerce_sale_mode": SaleModeCart}); len(errs) != 1 || mode() != SaleModeInquiry {
+		t.Fatalf("back online without a price: %q, %v", mode(), errs)
+	}
+	if errs := save(map[string]string{"_commerce_sale_mode": SaleModeCart, "_commerce_price": "12"}); len(errs) != 0 || mode() != SaleModeCart {
+		t.Fatalf("back online: %q, %v", mode(), errs)
+	}
+
+	form := string(buildProductFieldsHTML(&ProductData{SaleMode: SaleModeInquiry}, "USD", "en"))
+	if !strings.Contains(form, `value="inquiry" checked`) || strings.Contains(form, `value="cart" checked`) {
+		t.Errorf("the form does not show the stored choice:\n%s", form)
+	}
+	if form = string(buildProductFieldsHTML(nil, "USD", "en")); !strings.Contains(form, `value="cart" checked`) {
+		t.Errorf("a new product has no default:\n%s", form)
 	}
 }

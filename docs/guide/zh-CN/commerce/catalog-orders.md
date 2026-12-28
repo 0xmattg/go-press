@@ -25,6 +25,16 @@
 
 公共路由（经 `routes.register` 注册）：`GET /cart`、`POST /cart/add|update|remove`。
 
+## 只能联系卖家的商品
+
+`product_data.sale_mode` 决定商品怎么卖：`cart`（默认，直接下单）或 `inquiry`（只能联系卖家）。升级时已有商品都是 `cart`。
+
+- **不能下单** —— 加购、改数量、购物车显示和结算事务都经过同一处校验，`inquiry` 商品一律拒绝。隐藏按钮不是防线，直接提交 `/cart/add` 会得到 422。已经在购物车里的条目不再计入结算。
+- **价格** —— `inquiry` 商品可以不填价格，前台显示「价格面议」；填了就作为参考价显示。改回直接下单时必须先填价格。
+- **咨询表单** —— `GET|POST /contact-seller/:id`。提交要求同源、已登录并有 `product_inquiry.create`，商品须已发布且是 `inquiry`。商品信息一律从数据库读取，不信任表单。
+- **限频** —— 每个账号每小时 5 条、每天 20 条，从数据库统计，管理员删掉的留言也算在内。
+- **保存和邮件** —— 咨询存为 core 的 `contact_message`，出现在后台「联系留言」。core 按「邮件设置」里联系留言通知的配置发邮件；Commerce 经 `notification.contact_message.subject` 和 `notification.contact_message.body` 两个 filter 换成带商品信息的标题和正文。回复邮件会直接回给买家。
+
 ## 结算编排
 
 `CheckoutService.PlaceOrder(c, in) (*Order, PaymentAction, error)` 先捕获权威购物车快照、校验所选网关与带检查的总额，再把本地事务与外部支付调用分开：

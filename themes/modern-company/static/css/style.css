@@ -828,11 +828,13 @@ h1,h2,h3,h4,h5 { line-height:1.25; color: var(--primary); font-weight:700; }
 .hero-slide {
     position: absolute; inset:0;
     display: flex; align-items:center;
-    opacity:0; transition: opacity 1s ease;
+    /* Hidden slides lie over the visible one: without visibility they would
+       take the clicks meant for its buttons. */
+    opacity:0; visibility:hidden; transition: opacity 1s ease, visibility 0s linear 1s;
     color: var(--white);
     background-size:cover; background-position:center;
 }
-.hero-slide.active { opacity:1; }
+.hero-slide.active { opacity:1; visibility:visible; transition-delay: 0s; }
 .hero-slide > picture,
 .hero-slide > .hero-image {
     position: absolute;
@@ -3556,11 +3558,24 @@ h1,h2,h3,h4,h5 { line-height:1.25; color: var(--primary); font-weight:700; }
         margin-top: 8px !important;
     }
 
-    .hero-slider { height: 600px; }
-    .hero-slide h1 { font-size: 2rem; }
-    .hero-slide p { font-size: 0.95rem; }
-    .hero-btns { flex-direction: column; gap: 10px; margin-top: 28px; }
+    /* No room beside the copy: the picture stands above it, uncovered. The
+       slides share one grid cell, so the tallest one sets the height. */
+    .hero { background: var(--primary); }
+    .hero-slider { display: grid; height: auto; }
+    .hero-slide { position: relative; grid-area: 1 / 1; min-width: 0; flex-direction: column; align-items: stretch; }
+    .hero-slide > picture,
+    .hero-slide > .hero-image { position: relative; inset: auto; flex-shrink: 0; height: auto; aspect-ratio: 16 / 9; max-height: 360px; }
+    .hero-slide > picture > .hero-image { position: absolute; inset: 0; }
+    .hero-overlay, .hero-slide::after { display: none; }
+    .hero-slide .container { padding-top: 26px; padding-bottom: 96px; }
+    .hero-overlay:first-child + .container { margin-top: auto; margin-bottom: auto; } /* a slide without a picture */
+    .hero-label { margin-bottom: 12px; }
+    .hero-slide h1 { margin-bottom: 14px; font-size: 2rem; }
+    .hero-slide p { margin-bottom: 0; font-size: 0.95rem; }
+    .hero-btns { flex-direction: column; gap: 10px; margin-top: 22px; }
     .hero-btns .btn { text-align:center; }
+    .hero-btns .btn + .btn { margin-top: 0; }
+    .hero-dots { bottom: 64px; }
 
     .section { padding: 48px 0; }
     .page-banner + .section { padding-top: 42px; }
@@ -3629,7 +3644,6 @@ h1,h2,h3,h4,h5 { line-height:1.25; color: var(--primary); font-weight:700; }
 }
 
 @media (max-width: 480px) {
-    .hero-slider { height: 560px; }
     .logo-combined { max-height: 34px; max-width: 220px; }
     .hero-slide h1 { font-size: 1.6rem; }
     .hero-label { font-size: 0.7rem; }
@@ -3643,6 +3657,8 @@ h1,h2,h3,h4,h5 { line-height:1.25; color: var(--primary); font-weight:700; }
     .diag-cut-dark, .diag-cut-light { height: 36px; }
     .page-banner::after { height: 28px; }
     .page-banner-accent { height: 30px; }
+    .hero-slide .container { padding-bottom: 80px; }
+    .hero-dots { bottom: 50px; }
     .hero-accent-strip { height: 36px; }
     .section-header h2 { font-size: 1.5rem; }
     .post-share-button {
@@ -3689,11 +3705,13 @@ h1,h2,h3,h4,h5 { line-height:1.25; color: var(--primary); font-weight:700; }
 /* Pure-black accent disappears on dark sections / dark cards. Flip those
    accent-colored elements to white in the mono scheme so labels, big stat
    numbers, and "Read More" links stay legible against the charcoal bg. */
+[data-color-scheme="mono"] .hero-label,
 [data-color-scheme="mono"] .section-dark .section-label,
 [data-color-scheme="mono"] .section-dark .stat-number,
 [data-color-scheme="mono"] .card-dark .card-link {
     color: var(--white);
 }
+[data-color-scheme="mono"] .hero-label { border-color: rgba(255,255,255,0.4); }
 [data-color-scheme="mono"] .section-dark .section-label::before {
     background: var(--white);
 }

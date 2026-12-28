@@ -8,6 +8,7 @@ It ships **disabled by default**. Nothing about Commerce touches a site until an
 
 - **Catalog** — a `product` content type with an admin meta box (SKU, price, sale price, stock, tax class, weight) and a denormalized lookup table for fast listing.
 - **Cart** — guest (cookie) and logged-in carts, with guest→account merge on login and IDOR-safe mutations.
+- **Products on inquiry** — a product can be set to "contact the seller" only: it cannot be ordered, signed-in buyers send a question, and the operator gets an email.
 - **Checkout** — a single-transaction order placement that snapshots prices, reserves stock under row locks, and hands off to a payment gateway.
 - **Orders** — a controlled state machine (`pending → processing → completed`, plus `cancelled/failed/on_hold/refunded/partially_refunded`), an order admin (list, detail, mark-paid, ship, cancel, refund, notes), and confirmation email.
 - **Inventory** — reserve / commit / release with `SELECT … FOR UPDATE` locking and a TTL sweeper that releases abandoned orders.

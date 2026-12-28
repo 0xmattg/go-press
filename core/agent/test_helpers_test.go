@@ -14,8 +14,8 @@ import (
 
 	"github.com/0xmattg/go-press/core/user"
 	"github.com/0xmattg/go-press/pkg/dbprefix"
+	"github.com/0xmattg/go-press/pkg/sqlitetest"
 
-	_ "github.com/mattn/go-sqlite3"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
@@ -24,7 +24,7 @@ func agentTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
 	dbprefix.Set(dbprefix.DefaultPrefix)
 	dsn := "file:" + strings.ReplaceAll(t.Name(), "/", "_") + "?mode=memory&cache=shared"
-	sqlDB, err := sql.Open("sqlite3", dsn)
+	sqlDB, err := sql.Open(sqlitetest.Driver, dsn)
 	if err != nil {
 		t.Fatal(err)
 	}

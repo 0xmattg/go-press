@@ -8,8 +8,9 @@ Commerce 由当前主题呈现，但主题从不 import Commerce 插件。所有
 
 | 槽位 | 主题调用位置 | Commerce 注入 |
 |---|---|---|
-| `commerce.product.add_to_cart` | 商品卡/详情模板，传入商品项 | 价格块（含促销划线）+ 加购表单，或缺货提示 |
+| `commerce.product.add_to_cart` | 商品卡/详情模板，传入商品项 | 价格块（含促销划线）+ 加购表单，或缺货提示；只能联系卖家的商品则是价格和联系按钮 |
 | `header.nav.after` | 页头导航 | 带实时数量的迷你车角标，及登录客户的「我的订单」链接 |
+| `theme.footer.end` | `</body>` 之前 | 页面上有联系按钮时，加载打开咨询弹框的脚本 |
 
 ```gotemplate
 {{/* 商品卡 */}}
@@ -24,7 +25,7 @@ Commerce 由当前主题呈现，但主题从不 import Commerce 插件。所有
 
 ## 整页：主题外壳
 
-`/cart`、`/checkout`、`/order-tracking`、`/checkout/complete/:number`、`/my-account/*` 是动态的、插件拥有的整页。Commerce 用 `Engine.RenderNamespacedInActiveThemeFS(c, "commerce", ...)` 渲染它们：在当前主题的 `layouts/base.tmpl` + partials 内、用主题的 FuncMap 组合片段。Core API 接受任意安全命名空间，Commerce 只传入它自己的命名空间。模板解析遵循 WordPress 式覆盖顺序：
+`/cart`、`/checkout`、`/order-tracking`、`/checkout/complete/:number`、`/contact-seller/:id`、`/my-account/*` 是动态的、插件拥有的整页。Commerce 用 `Engine.RenderNamespacedInActiveThemeFS(c, "commerce", ...)` 渲染它们：在当前主题的 `layouts/base.tmpl` + partials 内、用主题的 FuncMap 组合片段。Core API 接受任意安全命名空间，Commerce 只传入它自己的命名空间。模板解析遵循 WordPress 式覆盖顺序：
 
 ```text
 <theme>/templates/commerce/<fragment>.tmpl   ← 主题覆盖（优先）
@@ -32,6 +33,23 @@ templates/commerce/<fragment>.tmpl            ← 插件默认，来自插件打
 ```
 
 于是主题只需在 `templates/commerce/` 放一个文件，就能重设任意店面页样式，无需改 Go。
+
+## 联系卖家弹框
+
+[只能联系卖家的商品](catalog-orders.md#只能联系卖家的商品)在 `commerce.product.add_to_cart` 槽位里输出一个普通链接，指向 `/contact-seller/:id` 的整页表单。`theme.footer.end` 槽位加载的脚本把同一个表单放进弹框；没有 JavaScript 或主题没有这个槽位时，链接照常打开整页。
+
+**样式。** 主题不做任何事也能用：默认样式全部写在 `:where()` 里，优先级为零，主题对同名类的任何规则都会生效。可以用的类有 `.commerce-inquiry-action`（按钮外层）、`.commerce-inquiry`（表单区域）、`.commerce-inquiry-dialog`（弹框）、`.commerce-inquiry-product`（商品信息）、`.commerce-inquiry-sent`（提交成功）和 `.commerce-inquiry-close`（关闭按钮）；字段沿用 `.form-group`。
+
+**登录弹框。** 未登录的访客点按钮时，脚本触发可取消的事件 `gopress:login:required`。没有主题处理时，访客被带到 `/login`，登录后回到咨询表单。有登录弹框的主题可以接过来：
+
+```js
+document.addEventListener("gopress:login:required", function (event) {
+  event.preventDefault();
+  openLoginDialog(event.detail.returnTo); // 登录后要回到的地址
+});
+```
+
+登录链接的 `return_to` 参数要换成 `event.detail.returnTo`。
 
 ## 编写商城主题
 

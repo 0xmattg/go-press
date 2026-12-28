@@ -176,6 +176,17 @@ func (call *dataCall) publicType(b *BaseTheme, nameArg interface{}) (*content.Co
 	return typeDef, true
 }
 
+// publicTypeNames lists the content types publicType accepts.
+func (b *BaseTheme) publicTypeNames() []string {
+	names := []string{}
+	for _, typeDef := range b.App.ContentRegistry().AllTypes() {
+		if typeDef.HasPublicRoute() {
+			names = append(names, typeDef.Name)
+		}
+	}
+	return names
+}
+
 // limitArg parses a limit from an integer or a numeric string, lowering it to
 // DataFuncMaxItems with a warning.
 func (call *dataCall) limitArg(v interface{}) (int, bool) {
@@ -498,7 +509,8 @@ type taxonomyTermsOptions struct {
 //	taxonomyTerms CTX TAXONOMY [KEY VALUE]...
 //
 // with the options limit (1–50, default 50), order ("count" or "name") and
-// hide_empty. It returns term views with Count, Description and ParentID.
+// hide_empty. It returns term views with Count, Description and ParentID. Count
+// covers the contents that contentList could return, in the request's language.
 func (b *BaseTheme) taxonomyTermsFunc(ctxArg, nameArg interface{}, args ...interface{}) []map[string]interface{} {
 	call, ok := b.startDataCall(funcTaxonomyTerms, ctxArg)
 	if !ok {
@@ -541,7 +553,7 @@ func (b *BaseTheme) taxonomyTermsFunc(ctxArg, nameArg interface{}, args ...inter
 			call.warn("taxonomy repository unavailable")
 			return empty
 		}
-		items, err := repo.ListPublicContext(taxonomy.RequestContext(call.c), opts.Taxonomy, opts.Order, opts.Limit, opts.HideEmpty)
+		items, err := repo.ListPublicForTypesContext(taxonomy.RequestContext(call.c), b.publicTypeNames(), opts.Taxonomy, opts.Order, opts.Limit, opts.HideEmpty)
 		if err != nil {
 			call.warn("query failed", "error", err)
 			return empty

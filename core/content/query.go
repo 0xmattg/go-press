@@ -250,6 +250,12 @@ func (q *ContentQuery) WithMeta() *ContentQuery {
 	return q
 }
 
+// IDs returns the query as a subquery of content IDs, for conditions such as
+// "content_id IN (?)" on another table.
+func (q *ContentQuery) IDs() *gorm.DB {
+	return q.db.Select(dbprefix.Table("contents") + ".id")
+}
+
 // Get executes the query and returns all matching content.
 func (q *ContentQuery) Get() ([]Content, error) {
 	var results []Content

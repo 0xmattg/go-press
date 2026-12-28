@@ -27,32 +27,17 @@ import (
 	"github.com/0xmattg/go-press/core/rewrite"
 	"github.com/0xmattg/go-press/core/taxonomy"
 	"github.com/0xmattg/go-press/pkg/dbprefix"
+	"github.com/0xmattg/go-press/pkg/sqlitetest"
 
 	"github.com/gin-gonic/gin"
-	"github.com/mattn/go-sqlite3"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
-// sqliteWithNow is a go-sqlite3 driver with a now() function. SQLite has none,
-// and ContentQuery.Published compares published_at with NOW(). The function
-// returns the format go-sqlite3 uses for bound time.Time values, so for UTC
-// times the text comparison orders them correctly.
-const sqliteWithNow = "sqlite3_gopress_now"
-
-var registerSQLiteWithNow sync.Once
-
 func dataFuncTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
-	registerSQLiteWithNow.Do(func() {
-		sql.Register(sqliteWithNow, &sqlite3.SQLiteDriver{ConnectHook: func(conn *sqlite3.SQLiteConn) error {
-			return conn.RegisterFunc("now", func() string {
-				return time.Now().UTC().Format(sqlite3.SQLiteTimestampFormats[0])
-			}, false)
-		}})
-	})
 	dbprefix.Set(dbprefix.DefaultPrefix)
-	sqlDB, err := sql.Open(sqliteWithNow, "file:"+strings.ReplaceAll(t.Name(), "/", "_")+"?mode=memory&cache=shared")
+	sqlDB, err := sql.Open(sqlitetest.Driver, "file:"+strings.ReplaceAll(t.Name(), "/", "_")+"?mode=memory&cache=shared")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,9 +167,12 @@ func seedDataFuncTheme(t *testing.T, db *gorm.DB) *BaseTheme {
 		`INSERT INTO gp_test_content_lang (content_id, lang) SELECT id, 'en' FROM gp_contents WHERE id <> 12`,
 		`INSERT INTO gp_test_content_lang (content_id, lang) VALUES (12, 'zh')`,
 		`INSERT INTO gp_terms (id, name, slug) VALUES (1, 'Widgets', 'widgets'), (2, 'News', 'news'), (3, 'Hot', 'hot'), (4, '新闻', 'news'), (5, 'Empty', 'empty')`,
-		`INSERT INTO gp_taxonomies (id, term_id, taxonomy, count) VALUES (1, 1, 'product_cat', 2), (2, 2, 'category', 2), (3, 3, 'tag', 1), (4, 4, 'category', 9), (5, 5, 'category', 0)`,
+		// The stored counts are wrong on purpose: nothing may read them.
+		`INSERT INTO gp_taxonomies (id, term_id, taxonomy, count) VALUES (1, 1, 'product_cat', 0), (2, 2, 'category', 0), (3, 3, 'tag', 0), (4, 4, 'category', 9), (5, 5, 'category', 8)`,
 		`INSERT INTO gp_test_taxonomy_lang (taxonomy_id, lang) VALUES (1, 'en'), (2, 'en'), (3, 'en'), (4, 'zh'), (5, 'en')`,
-		`INSERT INTO gp_term_relationships (content_id, taxonomy_id) VALUES (1, 1), (11, 1), (7, 2), (8, 2), (8, 3), (12, 4)`,
+		// The Empty category only has contents without a public page: a contact
+		// message and a type nobody registered.
+		`INSERT INTO gp_term_relationships (content_id, taxonomy_id) VALUES (1, 1), (11, 1), (7, 2), (8, 2), (8, 3), (12, 4), (10, 5), (13, 5)`,
 	} {
 		if err := db.Exec(stmt).Error; err != nil {
 			t.Fatalf("seed: %v", err)
@@ -243,15 +231,21 @@ func captureDataWarnings(t *testing.T) *[]string {
 	return &got
 }
 
-// countQueries counts the SQL statements GORM runs on db.
+// countQueries counts the SQL statements GORM runs on db. Building a subquery
+// also passes through the callbacks, as a dry run that is not a statement.
 func countQueries(t *testing.T, db *gorm.DB) *int {
 	t.Helper()
 	n := 0
+	count := func(tx *gorm.DB) {
+		if !tx.DryRun {
+			n++
+		}
+	}
 	name := "count_" + strings.ReplaceAll(t.Name(), "/", "_")
-	if err := db.Callback().Query().After("gorm:query").Register(name, func(*gorm.DB) { n++ }); err != nil {
+	if err := db.Callback().Query().After("gorm:query").Register(name, count); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Callback().Row().After("gorm:row").Register(name, func(*gorm.DB) { n++ }); err != nil {
+	if err := db.Callback().Row().After("gorm:row").Register(name, count); err != nil {
 		t.Fatal(err)
 	}
 	return &n
@@ -501,6 +495,9 @@ func TestTaxonomyTerms(t *testing.T) {
 	}
 	if got := names(b.taxonomyTermsFunc(c, "category", "limit", 1, "order", "name")); got != "Empty(0)" {
 		t.Fatalf("first category by name = %s", got)
+	}
+	if got := names(b.taxonomyTermsFunc(dataRequest("zh"), "category", "hide_empty", true)); got != "新闻(1)" {
+		t.Fatalf("zh categories = %s", got)
 	}
 	view := b.taxonomyTermsFunc(c, "tag")[0]
 	if view["Slug"] != "hot" || view["Taxonomy"] != "tag" || view["URL"] != "/tag/hot" {

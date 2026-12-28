@@ -3,6 +3,7 @@ package commerce
 import (
 	"embed"
 	"io/fs"
+	"net/http"
 
 	"github.com/gin-gonic/gin"
 
@@ -30,6 +31,26 @@ func (p *Plugin) files() fs.FS {
 		}
 	}
 	return commerceFiles
+}
+
+const (
+	scriptType = "text/javascript; charset=utf-8"
+	styleType  = "text/css; charset=utf-8"
+)
+
+// serveAsset serves one file of static/. Storefront pages load their scripts
+// this way, not inline, so they also work where a Content-Security-Policy
+// refuses inline scripts.
+func (p *Plugin) serveAsset(name, contentType string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		data, err := fs.ReadFile(p.files(), "static/"+name)
+		if err != nil {
+			c.AbortWithStatus(http.StatusNotFound)
+			return
+		}
+		c.Header("Cache-Control", "public, max-age=86400")
+		c.Data(http.StatusOK, contentType, data)
+	}
 }
 
 // renderStorefront renders one of the plugin's storefront fragments

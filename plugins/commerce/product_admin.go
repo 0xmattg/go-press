@@ -46,6 +46,15 @@ func (p *Plugin) saveFields(_ context.Context, args ...interface{}) {
 		return
 	}
 	pd := parseProductForm(c, item.ID, p.storeCurrency())
+	if stored, err := p.repo.GetProductData(item.ID); err == nil {
+		if _, sent := c.GetPostForm("_commerce_sale_mode"); !sent {
+			pd.SaleMode = stored.SaleMode
+		}
+		if stored.InquiryOnly() && !pd.InquiryOnly() && pd.PriceAmount <= 0 {
+			c.Error(errors.New(p.adminT(p.adminLanguage(), "plugin.commerce.product.price_required"))).SetType(gin.ErrorTypePrivate)
+			return
+		}
+	}
 	expectedVersion, _ := strconv.ParseUint(strings.TrimSpace(c.PostForm("_commerce_version")), 10, 64)
 	if err := p.repo.SaveProductData(pd, expectedVersion); err != nil {
 		c.Error(fmt.Errorf("commerce: save product price and inventory: %w", err)).SetType(gin.ErrorTypePrivate)
@@ -88,6 +97,7 @@ func parseProductForm(c *gin.Context, contentID uint, currency string) *ProductD
 	pd := &ProductData{
 		ContentID:   contentID,
 		Type:        "simple",
+		SaleMode:    normalizeSaleMode(c.PostForm("_commerce_sale_mode")),
 		SKU:         strings.TrimSpace(c.PostForm("_commerce_sku")),
 		PriceAmount: parsePrice(c.PostForm("_commerce_price")),
 		Currency:    currency,
@@ -237,19 +247,29 @@ func buildProductFieldsHTML(pd *ProductData, currency, lang string) template.HTM
 	t := func(key string, args ...interface{}) string {
 		return e(commerceAdminCatalog.T(lang, key, args...))
 	}
-	checked := ""
-	if manageStock {
-		checked = " checked"
+	checkedIf := func(on bool) string {
+		if on {
+			return " checked"
+		}
+		return ""
+	}
+	saleMode := func(value, label string) string {
+		return `<label style="display:flex;align-items:center;gap:.5rem;font-weight:400;"><input type="radio" name="_commerce_sale_mode" value="` + value + `"` +
+			checkedIf(pd.InquiryOnly() == (value == SaleModeInquiry)) + `> ` + t(label) + `</label>`
 	}
 
 	var b strings.Builder
 	b.WriteString(`<fieldset class="form-group commerce-product-fields" style="border:1px solid #e2e8f0;border-radius:8px;padding:1rem;margin-top:1rem;">`)
 	b.WriteString(`<input type="hidden" name="_commerce_version" value="` + strconv.FormatUint(version, 10) + `">`)
 	b.WriteString(`<legend style="font-weight:600;padding:0 .5rem;">` + t("plugin.commerce.product.data", currency) + `</legend>`)
+	b.WriteString(`<div class="form-group" role="radiogroup" aria-labelledby="_commerce_sale_mode_label"><span id="_commerce_sale_mode_label" style="display:block;margin-bottom:.35rem;font-size:.8rem;font-weight:600;">` + t("plugin.commerce.product.sale_mode") + `</span>` +
+		saleMode(SaleModeCart, "plugin.commerce.product.sale_mode_cart") +
+		saleMode(SaleModeInquiry, "plugin.commerce.product.sale_mode_inquiry") +
+		`<p class="form-help">` + t("plugin.commerce.product.sale_mode_hint") + `</p></div>`)
 	b.WriteString(`<div class="form-group"><label for="_commerce_sku">SKU</label><input type="text" id="_commerce_sku" name="_commerce_sku" value="` + e(sku) + `"></div>`)
 	b.WriteString(`<div class="form-group"><label for="_commerce_price">` + t("plugin.commerce.product.price", currency) + `</label><input type="text" inputmode="decimal" id="_commerce_price" name="_commerce_price" value="` + e(price) + `" placeholder="0.00"></div>`)
 	b.WriteString(`<div class="form-group"><label for="_commerce_sale_price">` + t("plugin.commerce.product.sale_price") + `</label><input type="text" inputmode="decimal" id="_commerce_sale_price" name="_commerce_sale_price" value="` + e(sale) + `" placeholder="0.00"></div>`)
-	b.WriteString(`<div class="form-group"><label><input type="checkbox" name="_commerce_manage_stock" value="true"` + checked + `> ` + t("plugin.commerce.product.manage_stock") + `</label></div>`)
+	b.WriteString(`<div class="form-group"><label><input type="checkbox" name="_commerce_manage_stock" value="true"` + checkedIf(manageStock) + `> ` + t("plugin.commerce.product.manage_stock") + `</label></div>`)
 	b.WriteString(`<div class="form-group"><label for="_commerce_stock_qty">` + t("plugin.commerce.product.stock_quantity") + `</label><input type="number" id="_commerce_stock_qty" name="_commerce_stock_qty" value="` + e(stockQty) + `"></div>`)
 	b.WriteString(`<div class="form-group"><label for="_commerce_tax_class">` + t("plugin.commerce.product.tax_class") + `</label><input type="text" id="_commerce_tax_class" name="_commerce_tax_class" value="` + e(taxClass) + `" placeholder="standard"></div>`)
 	b.WriteString(`<div class="form-group"><label for="_commerce_weight">` + t("plugin.commerce.product.weight") + `</label><input type="number" id="_commerce_weight" name="_commerce_weight" value="` + e(weight) + `"></div>`)

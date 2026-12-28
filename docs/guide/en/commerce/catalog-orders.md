@@ -25,6 +25,16 @@ Mutations (`Add`, `SetItemQty`, `RemoveItem`) enforce **ownership**: an item mus
 
 Public routes (registered on `routes.register`): `GET /cart`, `POST /cart/add|update|remove`.
 
+## Products sold on inquiry
+
+`product_data.sale_mode` says how a product is sold: `cart` (the default, ordered online) or `inquiry` (buyers can only contact the seller). Existing products stay on `cart` after an update.
+
+- **No ordering** — adding to the cart, changing a quantity, showing the cart and the checkout transaction share one check, which refuses `inquiry` products. Hiding the button is not the safeguard: posting to `/cart/add` directly gets 422. A line that is already in a cart no longer counts at checkout.
+- **Price** — an `inquiry` product may have no price and then shows "Price on request"; a price that is set is shown for reference. Switching back to online ordering requires a price.
+- **The form** — `GET|POST /contact-seller/:id`. A submission must be same-origin and come from a signed-in account with `product_inquiry.create`, and the product must be published and on `inquiry`. Product details always come from the database, never from the form.
+- **Rate limit** — 5 inquiries per hour and 20 per day for each account, counted in the database. Messages an operator has deleted still count.
+- **Storage and email** — an inquiry is stored as a core `contact_message` and appears under contact messages in the admin. Core sends the email according to the contact message notification in the mail settings; Commerce replaces the subject and body through the `notification.contact_message.subject` and `notification.contact_message.body` filters to add the product. Replying to the email answers the buyer.
+
 ## Checkout orchestration
 
 `CheckoutService.PlaceOrder(c, in) (*Order, PaymentAction, error)` captures an authoritative cart snapshot, validates the selected gateway and checked totals, then separates the local transaction from the external payment call:

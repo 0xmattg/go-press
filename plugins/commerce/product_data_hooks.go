@@ -28,14 +28,16 @@ const (
 	// outside a transaction. The fields are version (uint64), sku (string),
 	// price_amount and sale_price_amount (int64 minor units; a sale price of
 	// 0 means none), currency (string), manage_stock (bool), stock_qty (int),
-	// stock_status (string) and weight_grams (int).
+	// stock_status (string), weight_grams (int) and sale_mode (string, "cart"
+	// or "inquiry").
 	hookProductLoadData = "commerce.product.load_data"
 
 	// hookProductSaveData writes one product for the arguments
 	// (context.Context, *gorm.DB, map[string]interface{}) and returns its new
 	// version (uint64), or an error. The map takes content_id (uint) and
 	// expected_version (uint64, 0 for a product without commerce data), and
-	// any of sku, price_amount, manage_stock, stock_qty and weight_grams.
+	// any of sku, price_amount, manage_stock, stock_qty, weight_grams and
+	// sale_mode. Only a product with sale_mode "inquiry" may have no price.
 	// Fields left out keep their stored value, and so do the sale price and
 	// tax class, which cannot be set here. Prices are in the store currency.
 	//
@@ -115,7 +117,7 @@ func (p *Plugin) loadProductDataHook(value interface{}, args ...interface{}) int
 				"version": row.Version, "sku": row.SKU,
 				"price_amount": row.PriceAmount, "sale_price_amount": sale, "currency": row.Currency,
 				"manage_stock": row.ManageStock, "stock_qty": row.StockQty, "stock_status": row.StockStatus,
-				"weight_grams": row.WeightGrams,
+				"weight_grams": row.WeightGrams, "sale_mode": normalizeSaleMode(row.SaleMode),
 			}
 		}
 	}
@@ -217,11 +219,17 @@ func applyProductFields(pd *ProductData, fields map[string]interface{}, currency
 				return bad(key)
 			}
 			pd.WeightGrams = v
+		case "sale_mode":
+			v, ok := raw.(string)
+			if !ok || v != normalizeSaleMode(v) {
+				return bad(key)
+			}
+			pd.SaleMode = v
 		default:
 			return bad(key)
 		}
 	}
-	if pd.PriceAmount <= 0 {
+	if pd.PriceAmount <= 0 && !pd.InquiryOnly() {
 		return bad("price_amount")
 	}
 	_, managed := fields["manage_stock"]

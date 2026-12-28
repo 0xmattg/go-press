@@ -8,8 +8,9 @@ A shop theme calls documented slots via `renderHook`; Commerce fills them when a
 
 | Slot | Where the theme calls it | What Commerce injects |
 |---|---|---|
-| `commerce.product.add_to_cart` | product card / detail template, passing the product item | price block (with sale strike-through) + add-to-cart form, or an out-of-stock notice |
+| `commerce.product.add_to_cart` | product card / detail template, passing the product item | price block (with sale strike-through) + add-to-cart form, or an out-of-stock notice; for a product sold on inquiry, the price and a contact button |
 | `header.nav.after` | header nav | mini-cart badge with live item count, plus a "my orders" link for logged-in customers |
+| `theme.footer.end` | before `</body>` | the script that opens the contact form in a dialog, on pages with a contact button |
 
 ```gotemplate
 {{/* product card */}}
@@ -24,7 +25,7 @@ The slot value works whether the theme passes a `gin.H` map (BaseTheme) or a typ
 
 ## Full pages via the theme shell
 
-`/cart`, `/checkout`, `/order-tracking`, `/checkout/complete/:number`, and `/my-account/*` are dynamic, plugin-owned full pages. Commerce renders them with `Engine.RenderNamespacedInActiveThemeFS(c, "commerce", ...)`, which composes the fragment inside the active theme's `layouts/base.tmpl` + partials using the theme's FuncMap. The core API accepts any safe namespace; Commerce supplies its own. Template resolution follows a WordPress-style override order:
+`/cart`, `/checkout`, `/order-tracking`, `/checkout/complete/:number`, `/contact-seller/:id`, and `/my-account/*` are dynamic, plugin-owned full pages. Commerce renders them with `Engine.RenderNamespacedInActiveThemeFS(c, "commerce", ...)`, which composes the fragment inside the active theme's `layouts/base.tmpl` + partials using the theme's FuncMap. The core API accepts any safe namespace; Commerce supplies its own. Template resolution follows a WordPress-style override order:
 
 ```text
 <theme>/templates/commerce/<fragment>.tmpl   ← theme override (wins)
@@ -32,6 +33,23 @@ templates/commerce/<fragment>.tmpl            ← plugin default, from the plugi
 ```
 
 So a theme can restyle any storefront page by dropping a file in `templates/commerce/`, without touching Go.
+
+## The contact seller dialog
+
+For a [product sold on inquiry](catalog-orders.md#products-sold-on-inquiry), the `commerce.product.add_to_cart` slot holds an ordinary link to the full-page form at `/contact-seller/:id`. The script loaded through the `theme.footer.end` slot shows the same form in a dialog. Without JavaScript, or in a theme without that slot, the link opens the page.
+
+**Styles.** It works without any theme code. The defaults are written inside `:where()` and carry no specificity, so any theme rule for the same class applies. The classes are `.commerce-inquiry-action` (around the button), `.commerce-inquiry` (the form area), `.commerce-inquiry-dialog` (the dialog), `.commerce-inquiry-product` (the product summary), `.commerce-inquiry-sent` (after sending) and `.commerce-inquiry-close` (the close button). Fields use `.form-group`.
+
+**Sign-in dialog.** When a signed-out visitor uses the button, the script dispatches the cancelable event `gopress:login:required`. If no theme handles it, the visitor goes to `/login` and returns to the contact form afterwards. A theme with a sign-in dialog can take over:
+
+```js
+document.addEventListener("gopress:login:required", function (event) {
+  event.preventDefault();
+  openLoginDialog(event.detail.returnTo); // where to go after signing in
+});
+```
+
+Put `event.detail.returnTo` into the `return_to` parameter of the sign-in links.
 
 ## Building a shop theme
 

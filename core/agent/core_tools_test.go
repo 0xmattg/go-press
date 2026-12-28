@@ -53,8 +53,11 @@ func TestCoreReadToolsExecuteThroughPipelineAndProtectBoundaries(t *testing.T) {
 	if err := db.Create(&term).Error; err != nil {
 		t.Fatal(err)
 	}
-	category := taxonomy.Taxonomy{TermID: term.ID, Taxonomy: "category", Description: "News posts", Count: 1}
+	category := taxonomy.Taxonomy{TermID: term.ID, Taxonomy: "category", Description: "News posts", Count: 9}
 	if err := db.Create(&category).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&taxonomy.TermRelationship{ContentID: post.ID, TaxonomyID: category.ID}).Error; err != nil {
 		t.Fatal(err)
 	}
 	for _, item := range []*media.Media{
@@ -98,6 +101,9 @@ func TestCoreReadToolsExecuteThroughPipelineAndProtectBoundaries(t *testing.T) {
 		}
 		if len(result.Output) == 0 {
 			t.Fatalf("execute %s returned empty output", call.ToolName)
+		}
+		if call.ToolName == "gopress.taxonomy.list" && !strings.Contains(string(result.Output), `"count":1`) {
+			t.Fatalf("term count is not the number of published posts: %s", result.Output)
 		}
 		if call.ToolName == "gopress.media.list" && strings.Contains(string(result.Output), "/srv/private") {
 			t.Fatalf("media output leaked server path: %s", result.Output)

@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"hash/crc32"
+	"html"
 	"strings"
 	"sync"
 	"time"
@@ -56,6 +57,19 @@ func EvaluateContactMessageRateLimit(count12Hours, count24Hours int64) ContactMe
 	return decision
 }
 
+// ContactMessageText returns the text of a contact message as the sender typed
+// it. Every content body is stored as HTML, so item.Content holds the text with
+// its special characters escaped. Escape the result again before putting it
+// into a page; html/template does that by itself.
+func ContactMessageText(item *Content) string {
+	if item == nil {
+		return ""
+	}
+	return html.UnescapeString(item.Content)
+}
+
+// CreateContactMessage stores a message from a public form. input.Message is
+// plain text; read it back with ContactMessageText.
 func (r *Repository) CreateContactMessage(ctx context.Context, input ContactMessageInput) error {
 	if ctx == nil {
 		ctx = context.Background()
@@ -83,10 +97,12 @@ func (r *Repository) CreateContactMessage(ctx context.Context, input ContactMess
 	}
 
 	item := &Content{
-		Type:    ContactMessageType,
-		Status:  StatusDraft,
-		Title:   input.Name,
-		Content: input.Message,
+		Type:   ContactMessageType,
+		Status: StatusDraft,
+		Title:  input.Name,
+		// Unescaped, text that looks like a tag ("<5 mm>") would be removed
+		// when the content is sanitized.
+		Content: html.EscapeString(input.Message),
 	}
 	meta := map[string]string{}
 	if email := strings.TrimSpace(input.Email); email != "" {

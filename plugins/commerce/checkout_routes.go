@@ -4,7 +4,6 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
-	"io/fs"
 	"net/http"
 	"net/url"
 	"strings"
@@ -23,23 +22,11 @@ func (p *Plugin) registerCheckoutRoutes(r *gin.Engine) {
 	r.POST("/checkout", p.handleCheckoutSubmit)
 	r.GET("/checkout/pay/:number", p.handleCheckoutPay)
 	r.GET("/checkout/complete/:number", p.handleCheckoutComplete)
-	r.GET(inlinePaymentScriptPath, p.handleInlinePaymentScript)
+	r.GET(inlinePaymentScriptPath, p.serveAsset("payment-inline.js", scriptType))
 }
 
-// inlinePaymentScriptPath serves the inline payment bootstrap. It is a
-// static file, not an inline script, so the payment page also works where a
-// Content-Security-Policy refuses inline scripts.
+// inlinePaymentScriptPath serves the inline payment bootstrap.
 const inlinePaymentScriptPath = "/commerce/assets/payment-inline.js"
-
-func (p *Plugin) handleInlinePaymentScript(c *gin.Context) {
-	data, err := fs.ReadFile(p.files(), "static/payment-inline.js")
-	if err != nil {
-		c.AbortWithStatus(http.StatusNotFound)
-		return
-	}
-	c.Header("Cache-Control", "public, max-age=86400")
-	c.Data(http.StatusOK, "text/javascript; charset=utf-8", data)
-}
 
 // gatewayView is a payment method rendered as a checkout radio option.
 type gatewayView struct{ ID, Title, Icon string }
@@ -311,7 +298,7 @@ func (p *Plugin) checkoutErrorMessage(c *gin.Context, err error) string {
 	}
 	if errors.Is(err, ErrCheckoutCartChanged) || errors.Is(err, ErrProductUnavailable) ||
 		errors.Is(err, ErrProductDataMissing) || errors.Is(err, ErrInvalidProductPrice) ||
-		errors.Is(err, ErrProductCurrencyMismatch) {
+		errors.Is(err, ErrProductCurrencyMismatch) || errors.Is(err, ErrProductInquiryOnly) {
 		return p.t(c, "commerce.error.checkout_cart_changed")
 	}
 	if errors.Is(err, ErrInvalidCheckoutKey) {

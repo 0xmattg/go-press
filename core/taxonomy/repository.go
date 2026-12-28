@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/0xmattg/go-press/core/content"
 	"github.com/0xmattg/go-press/pkg/dbprefix"
 
 	"gorm.io/gorm"
@@ -112,21 +113,54 @@ func (r *Repository) FindByTypeAndSlugContext(ctx context.Context, taxonomyType,
 	return &item, err
 }
 
-// ListByTaxonomy returns all taxonomy entries of a given type (e.g. "category").
+// ListByTaxonomy returns all taxonomy entries of a given type (e.g.
+// "category"), those with the most published content first.
 func (r *Repository) ListByTaxonomy(taxonomyType string) ([]Taxonomy, error) {
 	return r.ListByTaxonomyContext(nil, taxonomyType)
 }
 
-// ListByTaxonomyContext propagates cancellation and deadlines from protocol-
-// neutral request contexts.
+// ListByTaxonomyContext is ListByTaxonomy inside the scopes of ctx. Count is
+// the number of contents a visitor can open right now (see publishedCounts),
+// with taxonomy ID as the tie-breaker.
 func (r *Repository) ListByTaxonomyContext(ctx context.Context, taxonomyType string) ([]Taxonomy, error) {
-	ctx = r.context(ctx)
 	var items []Taxonomy
-	err := ScopedDBContext(ctx, r.db.WithContext(ctx).Model(&Taxonomy{})).Preload("Term").
-		Where("taxonomy = ?", taxonomyType).
-		Order("count DESC").
+	err := r.withPublishedCounts(r.context(ctx), taxonomyType, nil).
+		Order(publishedCountColumn + " DESC").Order(dbprefix.Table("taxonomies") + ".id").
 		Find(&items).Error
 	return items, err
+}
+
+// publishedCountColumn is the live count in withPublishedCounts queries.
+const publishedCountColumn = "COALESCE(used.published, 0)"
+
+// withPublishedCounts selects the rows of one taxonomy visible in ctx, with
+// Count read from publishedCounts instead of the stored column.
+func (r *Repository) withPublishedCounts(ctx context.Context, taxonomyType string, contentTypes []string) *gorm.DB {
+	tax := dbprefix.Table("taxonomies")
+	return ScopedDBContext(ctx, r.db.WithContext(ctx).Model(&Taxonomy{})).Preload("Term").
+		Select(fmt.Sprintf("%[1]s.id, %[1]s.term_id, %[1]s.taxonomy, %[1]s.description, %[1]s.parent_id, %[2]s AS count", tax, publishedCountColumn)).
+		Joins(fmt.Sprintf("LEFT JOIN (?) AS used ON used.taxonomy_id = %s.id", tax), r.publishedCounts(ctx, taxonomyType, contentTypes)).
+		Where(tax+".taxonomy = ?", taxonomyType)
+}
+
+// publishedCounts is a subquery with the number of contents per term that a
+// visitor can open: published, publish time reached, not deleted, and inside
+// the content scopes of ctx, such as the page's language. It is computed on
+// read because no write happens when a scheduled post goes live, and because
+// one stored number cannot hold a count per language. A nil contentTypes counts
+// every type; an empty one counts nothing.
+func (r *Repository) publishedCounts(ctx context.Context, taxonomyType string, contentTypes []string) *gorm.DB {
+	db := r.db.WithContext(ctx)
+	visible := content.NewQuery(content.ScopedDBContext(ctx, db)).Published()
+	if contentTypes != nil {
+		visible = visible.Types(contentTypes)
+	}
+	tr := dbprefix.Table("term_relationships")
+	return db.Model(&TermRelationship{}).
+		Select(tr+".taxonomy_id, COUNT(*) AS published").
+		Joins(fmt.Sprintf("JOIN %s own ON own.id = %s.taxonomy_id AND own.taxonomy = ?", dbprefix.Table("taxonomies"), tr), taxonomyType).
+		Where(tr+".content_id IN (?)", visible.IDs()).
+		Group(tr + ".taxonomy_id")
 }
 
 // ContentReferenceCounts returns the current number of active content rows
@@ -308,23 +342,35 @@ const (
 
 // ListPublicContext returns at most limit taxonomy rows of one type visible
 // in the active scope, for public listings. order is PublicOrderCount or
-// PublicOrderName, with taxonomy ID as the tie-breaker. hideEmpty leaves out
-// rows whose published count is zero.
+// PublicOrderName, with taxonomy ID as the tie-breaker. Count is live, as in
+// ListByTaxonomyContext, and hideEmpty leaves out rows where it is zero.
 func (r *Repository) ListPublicContext(ctx context.Context, taxonomyType, order string, limit int, hideEmpty bool) ([]Taxonomy, error) {
+	return r.listPublic(ctx, nil, taxonomyType, order, limit, hideEmpty)
+}
+
+// ListPublicForTypesContext is ListPublicContext counting only contents of the
+// given types, for callers that know which types have public pages. Without any
+// type every count is zero.
+func (r *Repository) ListPublicForTypesContext(ctx context.Context, contentTypes []string, taxonomyType, order string, limit int, hideEmpty bool) ([]Taxonomy, error) {
+	if contentTypes == nil {
+		contentTypes = []string{}
+	}
+	return r.listPublic(ctx, contentTypes, taxonomyType, order, limit, hideEmpty)
+}
+
+func (r *Repository) listPublic(ctx context.Context, contentTypes []string, taxonomyType, order string, limit int, hideEmpty bool) ([]Taxonomy, error) {
 	if limit < 1 {
 		return nil, fmt.Errorf("taxonomy: list limit %d must be positive", limit)
 	}
-	ctx = r.context(ctx)
 	tax := dbprefix.Table("taxonomies")
 	tm := dbprefix.Table("terms")
-	q := ScopedDBContext(ctx, r.db.WithContext(ctx).Model(&Taxonomy{})).Preload("Term").
-		Where(tax+".taxonomy = ?", taxonomyType)
+	q := r.withPublishedCounts(r.context(ctx), taxonomyType, contentTypes)
 	if hideEmpty {
-		q = q.Where(tax + ".count > 0")
+		q = q.Where(publishedCountColumn + " > 0")
 	}
 	switch order {
 	case PublicOrderCount:
-		q = q.Order(tax + ".count DESC").Order(tax + ".id")
+		q = q.Order(publishedCountColumn + " DESC").Order(tax + ".id")
 	case PublicOrderName:
 		q = q.Joins(fmt.Sprintf("JOIN %[1]s ON %[1]s.id = %[2]s.term_id", tm, tax)).
 			Order(tm + ".name").Order(tax + ".id")
@@ -336,7 +382,16 @@ func (r *Repository) ListPublicContext(ctx context.Context, taxonomyType, order 
 	return items, err
 }
 
-// UpdateCounts recalculates the count field for all taxonomies of a given type.
+// UpdateCounts recalculates the stored count of all taxonomies of a given type.
+//
+// LEGACY(taxonomy-stored-count): the count column was the source of
+// Taxonomy.Count up to core 0.7.59, although only a demo import ever refreshed
+// it. Lists now count on read (publishedCounts). The column and this method are
+// kept so that a site can go back to an older core and still find the numbers of
+// its demo import. It only has to run after the import has linked its contents,
+// costs one statement per taxonomy and is not read by the lists above, so it can
+// stay for good. Remove both once going back to core 0.7.59 or older is no longer
+// supported.
 func (r *Repository) UpdateCounts(taxonomyType string) error {
 	tax := dbprefix.Table("taxonomies")
 	tr := dbprefix.Table("term_relationships")

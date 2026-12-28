@@ -37,7 +37,11 @@ type Taxonomy struct {
 	Taxonomy    string `gorm:"size:50;not null" json:"taxonomy"`
 	Description string `gorm:"type:text" json:"description"`
 	ParentID    *uint  `json:"parent_id"`
-	Count       int    `gorm:"default:0" json:"count"`
+	// Count is the number of published contents when the row comes from one of
+	// Repository's list methods, which count on read. Rows read any other way,
+	// such as the terms of one content, carry the stored column, which only a
+	// demo import refreshes; do not show it as a number of contents.
+	Count int `gorm:"default:0" json:"count"`
 
 	Term     Term       `gorm:"foreignKey:TermID" json:"term"`
 	Children []Taxonomy `gorm:"-" json:"children,omitempty"`

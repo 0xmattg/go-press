@@ -56,6 +56,7 @@ func (r *Repository) CreateProductDataIfMissing(pd *ProductData) (bool, error) {
 	if pd.Version == 0 {
 		pd.Version = 1
 	}
+	pd.SaleMode = normalizeSaleMode(pd.SaleMode)
 	created := false
 	err := r.db.Transaction(func(tx *gorm.DB) error {
 		result := tx.Clauses(clause.OnConflict{
@@ -78,6 +79,7 @@ func (r *Repository) CreateProductDataIfMissing(pd *ProductData) (bool, error) {
 // lookup in the same transaction. expectedVersion=0 is valid only for a new
 // product; an existing row then yields ErrProductDataConflict.
 func (r *Repository) SaveProductData(pd *ProductData, expectedVersion uint64) error {
+	pd.SaleMode = normalizeSaleMode(pd.SaleMode)
 	return r.db.Transaction(func(tx *gorm.DB) error {
 		if expectedVersion == 0 {
 			pd.Version = 1
@@ -86,7 +88,7 @@ func (r *Repository) SaveProductData(pd *ProductData, expectedVersion uint64) er
 			}
 		} else {
 			updates := map[string]interface{}{
-				"type": pd.Type, "sku": pd.SKU, "price_amount": pd.PriceAmount,
+				"type": pd.Type, "sale_mode": pd.SaleMode, "sku": pd.SKU, "price_amount": pd.PriceAmount,
 				"currency": pd.Currency, "sale_price_amount": pd.SalePriceAmount,
 				"tax_class": pd.TaxClass, "manage_stock": pd.ManageStock,
 				"stock_qty": pd.StockQty, "stock_status": pd.StockStatus,
