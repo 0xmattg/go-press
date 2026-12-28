@@ -332,7 +332,7 @@ func TestPostShareRailDoesNotConsumeArticleGridWidth(t *testing.T) {
 
 // TestHeroSlidesStackPictureAboveCopyOnPhones guards the home banner: hidden
 // slides must not take clicks meant for the visible one, and phones show the
-// picture above the copy instead of behind an overlay.
+// picture above the copy, with the shading on the picture alone.
 func TestHeroSlidesStackPictureAboveCopyOnPhones(t *testing.T) {
 	body, err := os.ReadFile("static/css/style.css")
 	if err != nil {
@@ -357,7 +357,8 @@ func TestHeroSlidesStackPictureAboveCopyOnPhones(t *testing.T) {
 	for _, marker := range []string{
 		"flex-direction: column; align-items: stretch; }",
 		"aspect-ratio: 16 / 9; max-height: 360px; }",
-		".hero-overlay, .hero-slide::after { display: none; }",
+		"inset: 0 0 auto; width: 100%; aspect-ratio: 16 / 9; max-height: 360px;", // the shading covers the picture only
+		".hero-overlay:first-child, .hero-slide::after { display: none; }",
 	} {
 		if !strings.Contains(css[at:], marker) {
 			t.Errorf("phone banner is missing %q", marker)
@@ -387,7 +388,7 @@ func TestRichTextListsRestoreSemanticMarkers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(base), `/static/css/style.css?v=86`) {
+	if !strings.Contains(string(base), `/static/css/style.css?v=87`) {
 		t.Fatal("base template must invalidate the cached stylesheet after the list marker fix")
 	}
 }
