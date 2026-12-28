@@ -3558,15 +3558,30 @@ h1,h2,h3,h4,h5 { line-height:1.25; color: var(--primary); font-weight:700; }
         margin-top: 8px !important;
     }
 
-    /* No room beside the copy: the picture stands above it, uncovered. The
-       slides share one grid cell, so the tallest one sets the height. */
+    /* No room beside the copy: the picture stands above it. The slides share
+       one grid cell, so the tallest one sets the height. */
     .hero { background: var(--primary); }
     .hero-slider { display: grid; height: auto; }
     .hero-slide { position: relative; grid-area: 1 / 1; min-width: 0; flex-direction: column; align-items: stretch; }
     .hero-slide > picture,
     .hero-slide > .hero-image { position: relative; inset: auto; flex-shrink: 0; height: auto; aspect-ratio: 16 / 9; max-height: 360px; }
     .hero-slide > picture > .hero-image { position: absolute; inset: 0; }
-    .hero-overlay, .hero-slide::after { display: none; }
+    /* The wide banner's shading, lighter since no text stands on it, and only
+       over the picture; its foot runs into the copy's background. */
+    .hero-overlay {
+        inset: 0 0 auto; width: 100%; aspect-ratio: 16 / 9; max-height: 360px;
+        background: linear-gradient(135deg, rgba(15,27,45,0.66) 0%, rgba(15,27,45,0.4) 50%, rgba(15,27,45,0.16) 100%);
+    }
+    .hero-overlay::before {
+        content: ''; position: absolute; inset: 0 0 0 auto; width: 40%;
+        background: linear-gradient(135deg, transparent 0%, var(--accent-gradient) 100%);
+        clip-path: polygon(40% 0, 100% 0, 100% 100%, 0 100%);
+    }
+    .hero-overlay::after {
+        content: ''; position: absolute; inset: 0 0 -1px; /* past the edge: heights are rarely whole pixels */
+        background: linear-gradient(to top, var(--primary) 2px, transparent 22%);
+    }
+    .hero-overlay:first-child, .hero-slide::after { display: none; }
     .hero-slide .container { padding-top: 26px; padding-bottom: 96px; }
     .hero-overlay:first-child + .container { margin-top: auto; margin-bottom: auto; } /* a slide without a picture */
     .hero-label { margin-bottom: 12px; }
