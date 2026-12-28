@@ -1045,6 +1045,9 @@ func (h *Handler) ContentDetail(c *gin.Context) {
 	}
 
 	view := h.svc.ToDynamicContentViewContext(content.RequestContext(c), *item, typeDef)
+	if typeName == content.ContactMessageType {
+		view.Content = content.ContactMessageText(item)
+	}
 
 	h.render(c, "content_detail", gin.H{
 		"Title":     adminT(lang, "content.view", label),

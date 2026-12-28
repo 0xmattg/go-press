@@ -27,8 +27,11 @@ type ProductData struct {
 	// Version is advanced by every admin or inventory mutation. Admin forms
 	// submit the version they rendered so a stale form can never restore stock
 	// that a concurrent checkout has already reserved.
-	Version         uint64 `gorm:"not null;default:1" json:"version"`
-	Type            string `gorm:"size:20;default:simple" json:"type"` // simple|variable|virtual|downloadable
+	Version uint64 `gorm:"not null;default:1" json:"version"`
+	Type    string `gorm:"size:20;default:simple" json:"type"` // simple|variable|virtual|downloadable
+	// SaleMode says whether buyers order the product online (SaleModeCart) or
+	// contact the seller (SaleModeInquiry).
+	SaleMode        string `gorm:"size:20;not null;default:cart" json:"sale_mode"`
 	SKU             string `gorm:"size:100;index" json:"sku"`
 	PriceAmount     int64  `json:"price_amount"` // minor units
 	Currency        string `gorm:"size:8" json:"currency"`
@@ -45,6 +48,23 @@ type ProductData struct {
 }
 
 func (ProductData) TableName() string { return tbl("product_data") }
+
+// Values of ProductData.SaleMode.
+const (
+	SaleModeCart    = "cart"
+	SaleModeInquiry = "inquiry"
+)
+
+// normalizeSaleMode returns a known sale mode; anything else is SaleModeCart.
+func normalizeSaleMode(value string) string {
+	if value == SaleModeInquiry {
+		return SaleModeInquiry
+	}
+	return SaleModeCart
+}
+
+// InquiryOnly reports whether buyers can only contact the seller.
+func (d *ProductData) InquiryOnly() bool { return d != nil && d.SaleMode == SaleModeInquiry }
 
 // ProductLookup is a denormalized row for fast catalog filtering/sorting.
 type ProductLookup struct {

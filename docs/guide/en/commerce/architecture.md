@@ -137,6 +137,8 @@ coupon.{create, read, update, delete}
 commerce_settings.{read, update}
 ```
 
+It also grants `product_inquiry.create` (contact the seller) to `subscriber`, `contributor`, `author` and `editor`, and revokes it the same way.
+
 `superadmin` has them via the `*.*` wildcard. Every protected admin route uses `admin.RequirePermission`, and customer-facing order lookups enforce **ownership** (IDOR guard) via `WHERE user_id = <current>`. A plugin can implement core's generic `SettingsAuthorizationProvider` to declare its settings resource: settings GET requires `<resource>.read`, POST requires `<resource>.update`, and contributed navigation items declare their own resource/action so unauthorized entries are not rendered. Commerce maps this to `commerce_settings`; core contains no Commerce-specific permission branch. See [Catalog, Cart & Orders](catalog-orders.md#customer-accounts--access-security).
 
 ## Generic core extension points
@@ -188,7 +190,7 @@ The seeder fires this action after first-run seeding and admin demo import. Comm
 | `commerce.order.status_changed` | action | `(order, old, new)`, published only after the surrounding transaction commits |
 | `commerce.product.add_to_cart` | filter | storefront price + add-to-cart HTML slot |
 | `commerce.store.currency` | filter | store currency code; stays `""` when Commerce is off |
-| `commerce.product.load_data` | filter | `(ctx, tx, []uint)` → `map[uint]map[string]interface{}` with price, stock and version |
+| `commerce.product.load_data` | filter | `(ctx, tx, []uint)` → `map[uint]map[string]interface{}` with price, stock, `sale_mode` (`cart` or `inquiry`) and version |
 | `commerce.product.save_data` | filter | `(ctx, tx, map[string]interface{})` → new version (`uint64`) or an error |
 
 The last three let another plugin read and save a product's price and stock without importing Commerce. The fields are

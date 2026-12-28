@@ -311,7 +311,7 @@ Tool 入参、curl 验证和排障见
 - **gopress-mcp** — Core Agent Tool 的远程 MCP 适配器，默认只读，提供受控 Safe Write、短期凭证、诊断与审计；默认停用。详见 [GoPress MCP](docs/guide/zh-CN/plugins/gopress-mcp.md)
 - **google-identity** — 基于 Provider-neutral 前台认证核心，为 Gmail 和 Google Workspace 账号提供 Google OIDC 登录与注册
 - **metamask-identity** — 基于 EIP-4361 Sign-In with Ethereum 和服务端一次性 Challenge，为 MetaMask 浏览器扩展提供钱包登录与注册
-- **commerce** — 可选电商模块（对标 WooCommerce）：`product` 目录、游客/账号购物车、单事务结算、订单状态机、行锁库存预留、媒介无关的支付网关契约，以及内置离线银行转账网关。默认停用。详见 [docs/guide/zh-CN/commerce/overview.md](docs/guide/zh-CN/commerce/overview.md)。
+- **commerce** — 可选电商模块（对标 WooCommerce）：`product` 目录、只能联系卖家的询价商品、游客/账号购物车、单事务结算、订单状态机、行锁库存预留、媒介无关的支付网关契约，以及内置离线银行转账网关。默认停用。详见 [docs/guide/zh-CN/commerce/overview.md](docs/guide/zh-CN/commerce/overview.md)。
 - **commerce-paypal** — PayPal（Orders v2）卫星网关：沙盒/生产、买家回跳 capture、webhook 验签与退款。只依赖 `core/commerce` 契约（无 plugin→plugin 依赖）。
 - **commerce-usdt** — USDT（ERC-20）加密货币卫星网关：为每个订单派生唯一 HD 收款地址，验证以太坊 RPC 身份与日志，原子推进扫链游标，按链上时间判定到期并幂等结算。watch-only xpub，服务器无花费权限；实现可扩展到其他 EVM 链，当前仅支持以太坊。只依赖 `core/commerce` 契约。
 

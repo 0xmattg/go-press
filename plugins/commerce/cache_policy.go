@@ -24,7 +24,7 @@ func commerceCachePolicy() gin.HandlerFunc {
 }
 
 func isCommercePrivatePath(path string) bool {
-	for _, prefix := range []string{"/cart", "/checkout", "/order-tracking", "/my-account"} {
+	for _, prefix := range []string{"/cart", "/checkout", "/order-tracking", "/my-account", inquiryPath} {
 		if path == prefix || strings.HasPrefix(path, prefix+"/") {
 			return true
 		}

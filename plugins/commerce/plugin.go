@@ -30,6 +30,7 @@ type Plugin struct {
 	reconcileStop chan struct{}    // stops pull-based payment reconciliation on Deactivate
 	loops         sync.WaitGroup   // tracks the background loops so Stop can wait for them
 	trackThrottle *attemptThrottle // rate-limits the guest /order-tracking lookup
+	inquiryMu     sync.Mutex       // makes counting and storing an inquiry one step
 }
 
 var _ plugin.Stopper = (*Plugin)(nil)
@@ -90,6 +91,10 @@ func (p *Plugin) Activate(app plugin.App) {
 	} {
 		p.grants = append(p.grants, e.RBAC.GrantCapability(user.RoleEditor, capability[0], capability[1]))
 	}
+	// Every signed-in member may contact the seller about a product.
+	for _, role := range []string{user.RoleSubscriber, user.RoleContributor, user.RoleAuthor, user.RoleEditor} {
+		p.grants = append(p.grants, e.RBAC.GrantCapability(role, inquiryResource, inquiryAction))
+	}
 
 	// 4. Admin nav: contribute the Commerce module section.
 	p.filters = append(p.filters, e.Hooks.AddFilter(hook.AdminNavItems, p.contributeNav, 10))
@@ -147,6 +152,14 @@ func (p *Plugin) Activate(app plugin.App) {
 	}, 10))
 	p.filters = append(p.filters, e.Hooks.AddFilter(hookAddToCart, p.renderAddToCart, 10))
 	p.filters = append(p.filters, e.Hooks.AddFilter(hook.ThemeHeaderNavAfter, p.renderMiniCart, 10))
+
+	// 7. Product inquiries: the dialog script and the notification texts. Core
+	// stores the message and sends the mail.
+	p.filters = append(p.filters,
+		e.Hooks.AddFilter(hook.ThemeFooterEnd, p.renderInquiryScript, 10),
+		e.Hooks.AddFilter(hook.NotificationContactMessageSubject, p.inquiryMailSubject, 10),
+		e.Hooks.AddFilter(hook.NotificationContactMessageBody, p.inquiryMailBody, 10),
+	)
 
 	logger.Info("commerce activated", "version", p.Version())
 }

@@ -330,6 +330,41 @@ func TestPostShareRailDoesNotConsumeArticleGridWidth(t *testing.T) {
 	}
 }
 
+// TestHeroSlidesStackPictureAboveCopyOnPhones guards the home banner: hidden
+// slides must not take clicks meant for the visible one, and phones show the
+// picture above the copy instead of behind an overlay.
+func TestHeroSlidesStackPictureAboveCopyOnPhones(t *testing.T) {
+	body, err := os.ReadFile("static/css/style.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	css := string(body)
+	for _, marker := range []string{
+		"opacity:0; visibility:hidden; transition: opacity 1s ease, visibility 0s linear 1s;",
+		".hero-slide.active { opacity:1; visibility:visible; transition-delay: 0s; }",
+	} {
+		if !strings.Contains(css, marker) {
+			t.Errorf("stylesheet is missing %q", marker)
+		}
+	}
+	at := strings.Index(css, ".hero-slider { display: grid; height: auto; }")
+	if at < 0 {
+		t.Fatal("phones do not size the banner by its slides")
+	}
+	if media := strings.LastIndex(css[:at], "@media"); !strings.HasPrefix(css[media:], "@media (max-width: 768px)") {
+		t.Error("the stacked banner must only apply to phones")
+	}
+	for _, marker := range []string{
+		"flex-direction: column; align-items: stretch; }",
+		"aspect-ratio: 16 / 9; max-height: 360px; }",
+		".hero-overlay, .hero-slide::after { display: none; }",
+	} {
+		if !strings.Contains(css[at:], marker) {
+			t.Errorf("phone banner is missing %q", marker)
+		}
+	}
+}
+
 func TestRichTextListsRestoreSemanticMarkers(t *testing.T) {
 	body, err := os.ReadFile("static/css/style.css")
 	if err != nil {
@@ -352,7 +387,7 @@ func TestRichTextListsRestoreSemanticMarkers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(base), `/static/css/style.css?v=85`) {
+	if !strings.Contains(string(base), `/static/css/style.css?v=86`) {
 		t.Fatal("base template must invalidate the cached stylesheet after the list marker fix")
 	}
 }

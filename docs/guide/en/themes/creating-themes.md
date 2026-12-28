@@ -289,7 +289,7 @@ BaseTheme pages hand templates their own data: `.Items` on archives, `.Item` on 
 | `offset` | 0–50 items to skip, for a lead story followed by a list |
 | `meta_key`, `meta_value` | Both together: only items whose meta field equals the value, such as `"meta_key" "featured" "meta_value" "1"` |
 
-`taxonomyTerms` options: `limit` (1–50, default 50), `order` (`"count"`, the default, for most items first; or `"name"`), and `hide_empty` (`true` leaves out terms without published items).
+`taxonomyTerms` options: `limit` (1–50, default 50), `order` (`"count"`, the default, for most items first; or `"name"`), and `hide_empty` (`true` leaves out terms without published items). `Count`, the order and `hide_empty` are worked out on read from the items a visitor can open at that moment, by the same rules as `contentList`: after an item is published, taken down, deleted or moved to another term, or its scheduled time is reached, the next render has the new number. With a multilingual plugin only items in the current language count.
 
 **What they can read.** Only content types that are registered by the active theme and have a public route (an archive, or root-level pages like `page`); only items that are published and whose publish time has passed. The request's scopes apply, so with a multilingual plugin the results are in the current language. In short, nothing a visitor could not open themselves.
 

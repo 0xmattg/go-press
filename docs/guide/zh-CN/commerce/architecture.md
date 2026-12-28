@@ -137,6 +137,8 @@ coupon.{create, read, update, delete}
 commerce_settings.{read, update}
 ```
 
+另外把 `product_inquiry.create`（联系卖家）授予 `subscriber`、`contributor`、`author` 和 `editor`，停用时同样回收。
+
 `superadmin` 靠 `*.*` 通配自动拥有。每条受保护后台路由都用 `admin.RequirePermission`，客户侧订单查询强制**归属校验**（防 IDOR），即 `WHERE user_id = <当前用户>`。插件可实现 core 的通用 `SettingsAuthorizationProvider` 来声明设置资源：设置 GET 要求 `<resource>.read`，POST 要求 `<resource>.update`；插件贡献的导航项也声明各自 resource/action，使无权限入口不被渲染。Commerce 把它映射为 `commerce_settings`，core 不包含 Commerce 权限特判。见 [目录 · 购物车 · 订单](catalog-orders.md#客户账户与访问安全)。
 
 ## 通用 core 扩展点
@@ -188,7 +190,7 @@ seeder 在首启种子与后台演示导入后触发此 action。Commerce 监听
 | `commerce.order.status_changed` | action | `(order, old, new)`，仅在外围事务提交后发布 |
 | `commerce.product.add_to_cart` | filter | 店面价格 + 加购 HTML 槽位 |
 | `commerce.store.currency` | filter | 商店币种代码；Commerce 未启用时仍是 `""` |
-| `commerce.product.load_data` | filter | `(ctx, tx, []uint)` → `map[uint]map[string]interface{}`，含价格、库存和版本号 |
+| `commerce.product.load_data` | filter | `(ctx, tx, []uint)` → `map[uint]map[string]interface{}`，含价格、库存、购买方式 `sale_mode`（`cart` 或 `inquiry`）和版本号 |
 | `commerce.product.save_data` | filter | `(ctx, tx, map[string]interface{})` → 新版本号（`uint64`）或错误 |
 
 后三个钩子让其他插件不用 import Commerce 就能读取和保存商品的价格与库存，字段说明见

@@ -399,8 +399,7 @@ func (e *Engine) writeSeedData(tx *gorm.DB, prepared *preparedSeedData) error {
 		}
 	}
 
-	// Keep taxonomy counts consistent for home/category listings immediately
-	// after import, regardless of the taxonomy names declared by extensions.
+	// LEGACY(taxonomy-stored-count): see taxonomy.Repository.UpdateCounts.
 	for _, taxonomyName := range seedTaxonomyNames(taxonomyDefs) {
 		if err := taxonomyRepo.UpdateCounts(taxonomyName); err != nil {
 			return fmt.Errorf("failed to update taxonomy %q counts: %w", taxonomyName, err)

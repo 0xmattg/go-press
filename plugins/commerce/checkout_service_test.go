@@ -74,7 +74,7 @@ var commerceTestSchema = []string{
 		id INTEGER PRIMARY KEY AUTOINCREMENT, content_id INTEGER, meta_key TEXT, meta_value TEXT
 	)`,
 	`CREATE TABLE gp_plgn_commerce_product_data (
-		content_id INTEGER PRIMARY KEY, version INTEGER NOT NULL DEFAULT 1, type TEXT, sku TEXT, price_amount INTEGER, currency TEXT,
+		content_id INTEGER PRIMARY KEY, version INTEGER NOT NULL DEFAULT 1, type TEXT, sale_mode TEXT NOT NULL DEFAULT 'cart', sku TEXT, price_amount INTEGER, currency TEXT,
 		sale_price_amount INTEGER, tax_class TEXT, manage_stock INTEGER, stock_qty INTEGER,
 		stock_status TEXT, weight_grams INTEGER, virtual INTEGER, downloadable INTEGER,
 		created_at DATETIME, updated_at DATETIME

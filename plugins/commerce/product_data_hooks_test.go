@@ -143,6 +143,37 @@ func TestProductDataSaveHookRefusesStaleAndInvalidWrites(t *testing.T) {
 	}
 }
 
+func TestProductDataHooksCarryTheSaleMode(t *testing.T) {
+	bus, p, _ := productHookBus(t)
+	ctx := context.Background()
+	save := func(fields map[string]interface{}) interface{} {
+		return bus.ApplyFilter(hookProductSaveData, nil, ctx, (*gorm.DB)(nil), fields)
+	}
+	if got := save(map[string]interface{}{"content_id": uint(7), "expected_version": uint64(0), "sale_mode": SaleModeInquiry}); got != uint64(1) {
+		t.Fatalf("a product on inquiry needs no price: %v", got)
+	}
+	// What another plugin leaves out stays as the operator set it.
+	if got := save(map[string]interface{}{"content_id": uint(7), "expected_version": uint64(1), "stock_qty": 3}); got != uint64(2) {
+		t.Fatalf("stock update = %v", got)
+	}
+	loaded, _ := bus.ApplyFilter(hookProductLoadData, nil, ctx, (*gorm.DB)(nil), []uint{7}).(map[uint]map[string]interface{})
+	if loaded[7]["sale_mode"] != SaleModeInquiry {
+		t.Fatalf("loaded = %v", loaded)
+	}
+	for name, fields := range map[string]map[string]interface{}{
+		"unknown mode":         {"sale_mode": "auction"},
+		"online without price": {"sale_mode": SaleModeCart},
+	} {
+		fields["content_id"], fields["expected_version"] = uint(7), uint64(2)
+		if _, ok := save(fields).(error); !ok {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+	if pd, err := p.repo.GetProductData(7); err != nil || pd.Version != 2 {
+		t.Fatalf("stored = %+v, %v", pd, err)
+	}
+}
+
 func TestProductDataHooksAreGoneWithoutCommerce(t *testing.T) {
 	bus := hook.New()
 	if got := bus.ApplyFilter(hookStoreCurrency, ""); got != "" {

@@ -32,6 +32,7 @@ var (
 	ErrInvalidCartQuantity     = errors.New("commerce: invalid cart quantity")
 	ErrProductUnavailable      = errors.New("commerce: product is unavailable")
 	ErrProductDataMissing      = errors.New("commerce: product data is missing")
+	ErrProductInquiryOnly      = errors.New("commerce: product is sold on inquiry only")
 	ErrInvalidProductPrice     = errors.New("commerce: invalid product price")
 	ErrProductCurrencyMismatch = errors.New("commerce: product currency mismatch")
 	ErrInsufficientStock       = errors.New("commerce: insufficient stock")
@@ -692,6 +693,9 @@ func validateProductContent(item *corecontent.Content, now time.Time) error {
 func validateProductData(pd *ProductData, storeCurrency string) (int64, string, error) {
 	if pd == nil {
 		return 0, "", ErrProductDataMissing
+	}
+	if pd.InquiryOnly() {
+		return 0, "", ErrProductInquiryOnly
 	}
 	currency := strings.TrimSpace(pd.Currency)
 	wantCurrency := strings.TrimSpace(storeCurrency)

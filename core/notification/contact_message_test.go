@@ -6,6 +6,7 @@ package notification
 import (
 	"context"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/0xmattg/go-press/core/content"
@@ -75,5 +76,17 @@ func TestContactMessageNotifierIgnoresDisabledMail(t *testing.T) {
 
 	if sender.calls != 1 {
 		t.Fatalf("sender calls = %d, want 1", sender.calls)
+	}
+}
+
+func TestContactMessageMailShowsTheTextAsTyped(t *testing.T) {
+	t.Parallel()
+
+	n := NewContactMessageNotifier(nil, nil, nil, nil, "Site", "https://example.com")
+	msg := n.buildMessage(&content.Content{
+		Type: content.ContactMessageType, Title: "Jane", Content: "What&#39;s the price for &lt;5 mm&gt;?",
+	}, nil)
+	if want := "\nMessage:\nWhat's the price for <5 mm>?\n"; !strings.Contains(msg.Text, want) {
+		t.Fatalf("mail lacks %q:\n%s", want, msg.Text)
 	}
 }

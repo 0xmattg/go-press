@@ -21,9 +21,9 @@ import (
 	"github.com/0xmattg/go-press/core/taxonomy"
 	"github.com/0xmattg/go-press/core/user"
 	"github.com/0xmattg/go-press/pkg/dbprefix"
+	"github.com/0xmattg/go-press/pkg/sqlitetest"
 
 	"github.com/gin-gonic/gin"
-	_ "github.com/mattn/go-sqlite3"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
@@ -97,7 +97,7 @@ func multilangTaxonomyTestPlugin(t *testing.T) (*Plugin, *gorm.DB) {
 	t.Helper()
 	dbprefix.Set(dbprefix.DefaultPrefix)
 	dsn := "file:" + strings.ReplaceAll(t.Name(), "/", "_") + "?mode=memory&cache=shared"
-	sqlDB, err := sql.Open("sqlite3", dsn)
+	sqlDB, err := sql.Open(sqlitetest.Driver, dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,6 +111,8 @@ func multilangTaxonomyTestPlugin(t *testing.T) (*Plugin, *gorm.DB) {
 		`CREATE TABLE gp_terms (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, slug TEXT NOT NULL)`,
 		`CREATE TABLE gp_taxonomies (id INTEGER PRIMARY KEY AUTOINCREMENT, term_id INTEGER NOT NULL, taxonomy TEXT NOT NULL, description TEXT, parent_id INTEGER, count INTEGER DEFAULT 0)`,
 		`CREATE TABLE gp_term_relationships (content_id INTEGER NOT NULL, taxonomy_id INTEGER NOT NULL, sort_order INTEGER DEFAULT 0, PRIMARY KEY (content_id, taxonomy_id))`,
+		`CREATE TABLE gp_contents (id INTEGER PRIMARY KEY, type TEXT NOT NULL, status TEXT NOT NULL, published_at DATETIME, deleted_at DATETIME)`,
+		`CREATE TABLE gp_plgn_multilang_translations (id INTEGER PRIMARY KEY AUTOINCREMENT, content_id INTEGER NOT NULL, language_code TEXT NOT NULL)`,
 		`CREATE TABLE gp_plgn_multilang_languages (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL, name TEXT NOT NULL, flag TEXT, is_default BOOLEAN, sort_order INTEGER, active BOOLEAN)`,
 		`CREATE TABLE gp_plgn_multilang_taxonomy_translation_groups (id INTEGER PRIMARY KEY AUTOINCREMENT, taxonomy_type TEXT NOT NULL, created_at DATETIME)`,
 		`CREATE TABLE gp_plgn_multilang_taxonomy_translations (id INTEGER PRIMARY KEY AUTOINCREMENT, group_id INTEGER NOT NULL, taxonomy_id INTEGER NOT NULL, language_code TEXT NOT NULL, source_language_code TEXT, created_at DATETIME, updated_at DATETIME)`,
@@ -332,6 +334,35 @@ func TestTaxonomyTranslationRouteCreatesScopedChildWithTranslatedParent(t *testi
 	}
 	if target.Term.Name != "新闻" || target.Term.Slug != "xinwen" || target.Description != "中文描述" || target.ParentID == nil || *target.ParentID != zhParent.ID {
 		t.Fatalf("translated child = %#v", target)
+	}
+}
+
+// Categories shared by all languages count only the articles of the language of
+// the page. An article without a language belongs to the default one.
+func TestSharedCategoriesCountTheArticlesOfThePageLanguage(t *testing.T) {
+	p, db := multilangTaxonomyTestPlugin(t)
+	for _, stmt := range []string{
+		`INSERT INTO gp_terms (id, name, slug) VALUES (1, 'News', 'news'), (2, 'Guides', 'guides')`,
+		`INSERT INTO gp_taxonomies (id, term_id, taxonomy) VALUES (1, 1, 'category'), (2, 2, 'category')`,
+		`INSERT INTO gp_contents (id, type, status) VALUES (1, 'post', 'published'), (2, 'post', 'published'), (3, 'post', 'published'), (4, 'post', 'draft')`,
+		`INSERT INTO gp_plgn_multilang_translations (content_id, language_code) VALUES (2, 'en'), (3, 'zh'), (4, 'en')`,
+		`INSERT INTO gp_term_relationships (content_id, taxonomy_id) VALUES (1, 1), (2, 1), (3, 1), (4, 1), (4, 2)`,
+	} {
+		if err := db.Exec(stmt).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	for lang, want := range map[string]int{"en": 2, "zh": 1} {
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = httptest.NewRequest(http.MethodGet, "/", nil)
+		p.registerLangContentScope(c, lang)
+		items, err := p.engine.Taxonomy.ListPublicContext(taxonomy.RequestContext(c), "category", taxonomy.PublicOrderCount, 10, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(items) != 1 || items[0].Term.Slug != "news" || items[0].Count != want {
+			t.Errorf("%s categories = %+v, want only News with %d articles", lang, items, want)
+		}
 	}
 }
 

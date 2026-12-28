@@ -21,7 +21,7 @@ func TestEmbeddedFilesServeEveryFragment(t *testing.T) {
 	}
 
 	storefront := assets.Sub(fsys, "templates/commerce")
-	for _, fragment := range []string{"cart", "checkout", "payment-inline", "order-received", "order-tracking", "account-orders"} {
+	for _, fragment := range []string{"cart", "checkout", "payment-inline", "order-received", "order-tracking", "account-orders", "inquiry"} {
 		if !assets.Exists(storefront, fragment+".tmpl") {
 			t.Errorf("storefront fragment %s is not embedded", fragment)
 		}

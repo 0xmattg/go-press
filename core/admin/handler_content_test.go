@@ -20,6 +20,7 @@ import (
 
 	"github.com/0xmattg/go-press/core/content"
 	"github.com/0xmattg/go-press/core/hook"
+	"github.com/0xmattg/go-press/core/option"
 	"github.com/0xmattg/go-press/core/user"
 )
 
@@ -377,5 +378,45 @@ func TestNormalizeContentStatusAcceptsPendingAndRejectsForgedValues(t *testing.T
 	}
 	if got := normalizeContentStatus(content.StatusTrash, content.StatusPending); got != content.StatusPending {
 		t.Fatalf("trash must not be accepted through the editor, got %q", got)
+	}
+}
+
+func TestContactMessageDetailShowsTheTextAsTyped(t *testing.T) {
+	_, _, db := extensionTestDB(t)
+	for _, statement := range []string{
+		`CREATE TABLE gp_contents (id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT, status TEXT, title TEXT, slug TEXT,
+			content TEXT, excerpt TEXT, image_url TEXT, author_id INTEGER, parent_id INTEGER, sort_order INTEGER DEFAULT 0,
+			comment_status TEXT, published_at DATETIME, created_at DATETIME, updated_at DATETIME, deleted_at DATETIME)`,
+		`CREATE TABLE gp_content_meta (id INTEGER PRIMARY KEY AUTOINCREMENT, content_id INTEGER, meta_key TEXT, meta_value TEXT)`,
+	} {
+		if err := db.Exec(statement).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	registry := content.NewRegistry()
+	registry.RegisterType(content.ContentTypeDef{Name: content.ContactMessageType, Label: "Message", ReadOnly: true})
+	messages := content.NewRepository(db)
+	h := NewHandler(&Service{
+		contentRepo: messages, commands: content.NewCommandService(db, registry), rbac: user.NewRBAC(),
+		options: option.NewMemoryStore(map[string]string{"admin_language": "en"}),
+	}, registry, filepath.Join("templates"))
+	if err := messages.CreateContactMessage(context.Background(), content.ContactMessageInput{
+		Name: "Jane", Message: "What's the price for <5 mm>?<script>alert(1)</script>",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	detail := func(c *gin.Context) {
+		c.Set("content_type", content.ContactMessageType)
+		c.Params = gin.Params{{Key: "id", Value: "1"}}
+		h.ContentDetail(c)
+	}
+	// html/template escapes the text once, so the browser shows what was typed.
+	body := serveAs(h, user.RoleSuperAdmin, detail).Body.String()
+	if want := "What&#39;s the price for &lt;5 mm&gt;?&lt;script&gt;alert(1)&lt;/script&gt;"; !strings.Contains(body, want) {
+		t.Errorf("page lacks %s:\n%s", want, body)
+	}
+	if body := serveAs(h, user.RoleSubscriber, detail).Body.String(); strings.Contains(body, "the price for") {
+		t.Error("a role without permission can read the message")
 	}
 }
