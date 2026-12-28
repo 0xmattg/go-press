@@ -356,8 +356,8 @@ func TestHeroSlidesStackPictureAboveCopyOnPhones(t *testing.T) {
 	}
 	for _, marker := range []string{
 		"flex-direction: column; align-items: stretch; }",
-		"aspect-ratio: 16 / 9; max-height: 360px; }",
-		"inset: 0 0 auto; width: 100%; aspect-ratio: 16 / 9; max-height: 360px;", // the shading covers the picture only
+		"aspect-ratio: 3 / 2; max-height: 420px; }",
+		"inset: 0 0 auto; width: 100%; aspect-ratio: 3 / 2; max-height: 420px;", // the shading covers the picture only
 		".hero-overlay:first-child, .hero-slide::after { display: none; }",
 	} {
 		if !strings.Contains(css[at:], marker) {
@@ -388,7 +388,7 @@ func TestRichTextListsRestoreSemanticMarkers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(base), `/static/css/style.css?v=87`) {
+	if !strings.Contains(string(base), `/static/css/style.css?v=88`) {
 		t.Fatal("base template must invalidate the cached stylesheet after the list marker fix")
 	}
 }
