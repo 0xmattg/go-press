@@ -388,8 +388,66 @@ func TestRichTextListsRestoreSemanticMarkers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(base), `/static/css/style.css?v=89`) {
-		t.Fatal("base template must invalidate the cached stylesheet after the list marker fix")
+	if !strings.Contains(string(base), `/static/css/style.css?v=91`) {
+		t.Fatal("base template must invalidate the cached stylesheet after a style change")
+	}
+}
+
+func TestRichTextTablesKeepWordsWhole(t *testing.T) {
+	body, err := os.ReadFile("static/css/style.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"max-width: 20em;\n    word-break: normal;\n    overflow-wrap: break-word;",                           // cells undo the article's break-word
+		":where(.post-body, .detail-body) table:has(tr > :nth-child(6)) {\n    display: block;",               // wide tables scroll at any width
+		"@media (max-width: 1024px) {\n    :where(.post-body, .detail-body) table {\n        display: block;", // tablets and phones
+		".detail-content { min-width: 0; }",
+	} {
+		if !strings.Contains(string(body), want) {
+			t.Errorf("rich-text table styles are missing %q", want)
+		}
+	}
+}
+
+// TestNavigationFoldsBeforeLinksOverflow guards the header: Spanish links need
+// about 1230px, and body hides what runs past the edge, so links that do not
+// fit would be unreachable. Submenus must open by tap and by keyboard too.
+func TestNavigationFoldsBeforeLinksOverflow(t *testing.T) {
+	read := func(name string) string {
+		body, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(body)
+	}
+	css := read("static/css/style.css")
+	at := strings.Index(css, ".nav-toggle { display: flex; }")
+	if at < 0 {
+		t.Fatal("the menu never folds behind its toggle")
+	}
+	if media := strings.LastIndex(css[:at], "@media"); !strings.HasPrefix(css[media:], "@media (max-width: 1240px)") {
+		t.Error("the menu must fold below the container's full width")
+	}
+	for file, want := range map[string][]string{
+		"static/css/style.css": {
+			".nav-menu > li:focus-within > ul { display: block; }",
+			".nav-menu > li.submenu-open > ul { display: block; }",
+			"max-height: calc(100dvh - var(--header-height));\n        overflow-y: auto;", // landscape phones
+		},
+		"static/js/main.js": {
+			"link.parentElement.classList.toggle('submenu-open');",
+			"toggle.setAttribute('aria-expanded', String(open));",
+		},
+		"templates/partials/header.tmpl": {`aria-expanded="false" aria-controls="primary-nav"`},
+		"templates/layouts/base.tmpl":    {"/static/js/main.js?v=8"},
+	} {
+		body := read(file)
+		for _, marker := range want {
+			if !strings.Contains(body, marker) {
+				t.Errorf("%s is missing %q", file, marker)
+			}
+		}
 	}
 }
 
