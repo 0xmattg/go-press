@@ -6,16 +6,24 @@
     const menu = document.getElementById('primary-nav');
 
     if (toggle && menu) {
+        const setOpen = function (open) {
+            toggle.classList.toggle('open', open);
+            menu.classList.toggle('open', open);
+            toggle.setAttribute('aria-expanded', String(open));
+        };
         toggle.addEventListener('click', function () {
-            toggle.classList.toggle('open');
-            menu.classList.toggle('open');
+            setOpen(!menu.classList.contains('open'));
         });
 
-        // Close menu when clicking a link
+        // A link closes the menu, unless it heads a submenu: that one unfolds.
         menu.querySelectorAll('a').forEach(function (link) {
             link.addEventListener('click', function () {
-                toggle.classList.remove('open');
-                menu.classList.remove('open');
+                const next = link.nextElementSibling;
+                if (next && next.tagName === 'UL') {
+                    link.parentElement.classList.toggle('submenu-open');
+                    return;
+                }
+                setOpen(false);
             });
         });
     }
