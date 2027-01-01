@@ -14,6 +14,7 @@ import (
 	"github.com/0xmattg/go-press/core/menu"
 	"github.com/0xmattg/go-press/core/rewrite"
 	"github.com/0xmattg/go-press/core/user"
+	"github.com/0xmattg/go-press/pkg/textutil"
 
 	"github.com/gin-gonic/gin"
 )
@@ -38,11 +39,7 @@ func CommonFuncMap() template.FuncMap {
 			return t.Format("2006-01-02 15:04")
 		},
 		"truncate": func(s string, n int) string {
-			runes := []rune(s)
-			if len(runes) <= n {
-				return s
-			}
-			return string(runes[:n]) + "..."
+			return textutil.Truncate(s, n, "...")
 		},
 		"safeHTML": func(s string) template.HTML {
 			return template.HTML(content.SanitizeHTML(s))

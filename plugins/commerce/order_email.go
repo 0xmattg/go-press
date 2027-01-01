@@ -34,11 +34,7 @@ func (p *Plugin) sendOrderConfirmation(order *Order) {
 	if p.engine == nil || p.engine.Mail == nil || order == nil || strings.TrimSpace(order.Email) == "" {
 		return
 	}
-	msg := mail.Message{
-		To:      []string{order.Email},
-		Subject: fmt.Sprintf("[%s] 订单 %s 已确认付款", p.siteName(), order.Number),
-		Text:    p.orderConfirmationBody(order),
-	}
+	msg := p.orderConfirmation(order)
 	send := func(ctx context.Context) error {
 		if err := p.engine.Mail.Send(ctx, msg); err != nil && !errors.Is(err, mail.ErrDisabled) {
 			logger.Error("commerce: order confirmation email failed", "order", order.Number, "error", err)
@@ -52,9 +48,14 @@ func (p *Plugin) sendOrderConfirmation(order *Order) {
 	_ = send(context.Background())
 }
 
-func (p *Plugin) orderConfirmationBody(order *Order) string {
+// orderConfirmation writes the mail in the language the buyer ordered in.
+func (p *Plugin) orderConfirmation(order *Order) mail.Message {
+	c := p.languageContext(order.Language)
+	line := func(key string, args ...interface{}) string { return fmt.Sprintf(p.t(c, key), args...) + "\n" }
 	var b strings.Builder
-	fmt.Fprintf(&b, "感谢您的订购！\n\n订单号：%s\n状态：已付款\n\n", order.Number)
+	b.WriteString(line("commerce.email.paid.thanks") + "\n")
+	b.WriteString(line("commerce.email.paid.number", order.Number))
+	b.WriteString(line("commerce.email.paid.status") + "\n")
 	var items []OrderItem
 	p.engine.DB.Where("order_id = ?", order.ID).Order("id asc").Find(&items)
 	for _, it := range items {
@@ -62,16 +63,25 @@ func (p *Plugin) orderConfirmationBody(order *Order) string {
 	}
 	b.WriteString("\n")
 	if order.ShippingTotal > 0 {
-		fmt.Fprintf(&b, "运费：%s %s\n", formatPrice(order.ShippingTotal), order.Currency)
+		b.WriteString(line("commerce.email.paid.shipping", formatPrice(order.ShippingTotal), order.Currency))
 	}
-	fmt.Fprintf(&b, "合计：%s %s\n", formatPrice(order.GrandTotal), order.Currency)
+	b.WriteString(line("commerce.email.paid.total", formatPrice(order.GrandTotal), order.Currency))
 	if url := strings.TrimRight(p.siteURL(), "/"); url != "" {
-		fmt.Fprintf(&b, "\n查看订单：%s/checkout/complete/%s?key=%s\n", url, order.Number, order.AccessKey)
+		path := p.localURL(c, "/checkout/complete/"+order.Number+"?key="+order.AccessKey)
+		b.WriteString("\n" + line("commerce.email.paid.view", url+path))
 	}
-	return b.String()
+	return mail.Message{
+		To:      []string{order.Email},
+		Subject: fmt.Sprintf(p.t(c, "commerce.email.paid.subject"), p.siteName(), order.Number),
+		Text:    b.String(),
+	}
 }
 
+// siteName returns the name set in the admin, else the one in config.toml.
 func (p *Plugin) siteName() string {
+	if name := strings.TrimSpace(p.opt("site_name", "")); name != "" {
+		return name
+	}
 	if p.engine != nil && p.engine.Config != nil && strings.TrimSpace(p.engine.Config.Site.Name) != "" {
 		return p.engine.Config.Site.Name
 	}

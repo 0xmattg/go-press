@@ -94,7 +94,7 @@ BaseTheme taxonomy 归档、归档筛选数据、内容徽标、REST term 解析
 
 - taxonomy 类型已经注册；
 - 名称和 Slug 非空；
-- Slug 在当前 Scope 内唯一；
+- Slug 在当前 Scope 内、同一 taxonomy 类型中唯一；
 - 层级父项属于相同 taxonomy 类型与 Scope，且不会产生循环；
 - 提交的关系 ID 均属于允许的 taxonomy 类型与当前 Scope；
 - 写入在事务完成后才通知 mutation observer。

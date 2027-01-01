@@ -108,6 +108,9 @@ func (p *Plugin) Activate(app plugin.App) {
 	// price and inventory without importing this package.
 	p.registerProductDataHooks(e.Hooks)
 
+	// 4d. Structured data: product pages are products, not articles.
+	p.filters = append(p.filters, e.Hooks.AddFilter(hook.SEOContentMeta, p.productSEOMeta, 20))
+
 	// 5. Payment settler: the idempotent order-state-machine settlement all
 	// gateways funnel through (offline mark-paid, PayPal webhook, crypto poll).
 	p.filters = append(p.filters, corecommerce.SetSettler(e.Hooks, orderSettler{p: p}))

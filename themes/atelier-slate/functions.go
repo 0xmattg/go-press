@@ -4,7 +4,6 @@ import (
 	"html/template"
 	"regexp"
 	"strings"
-	"time"
 )
 
 var reHTMLTags = regexp.MustCompile(`<[^>]*>`)
@@ -81,43 +80,3 @@ const (
 	socialIconDiscord  = template.HTML(`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.32 4.37A19.78 19.78 0 0 0 15.36 2.8a13.57 13.57 0 0 0-.64 1.32 18.37 18.37 0 0 0-5.5 0c-.19-.45-.41-.89-.65-1.32a19.74 19.74 0 0 0-4.96 1.57C.48 9.02-.36 13.56.07 18.03a19.9 19.9 0 0 0 6.08 3.08c.49-.66.92-1.37 1.29-2.11a12.9 12.9 0 0 1-2.03-.98l.5-.39c3.92 1.82 8.18 1.82 12.05 0l.5.39c-.65.39-1.33.72-2.03.98.37.74.8 1.45 1.29 2.11a19.86 19.86 0 0 0 6.09-3.08c.5-5.17-.86-9.67-3.49-13.66ZM8.02 15.28c-1.18 0-2.14-1.08-2.14-2.41 0-1.34.94-2.42 2.14-2.42 1.19 0 2.16 1.09 2.14 2.42 0 1.33-.95 2.41-2.14 2.41Zm7.92 0c-1.18 0-2.14-1.08-2.14-2.41 0-1.34.95-2.42 2.14-2.42 1.2 0 2.16 1.09 2.14 2.42 0 1.33-.94 2.41-2.14 2.41Z"/></svg>`)
 	socialIconGitHub   = template.HTML(`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58v-2.04c-3.34.73-4.04-1.41-4.04-1.41-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.21.08 1.85 1.24 1.85 1.24 1.07 1.84 2.82 1.31 3.51 1 .11-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.92 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6.01 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.66.24 2.88.12 3.18.77.84 1.24 1.91 1.24 3.22 0 4.6-2.81 5.62-5.49 5.92.43.37.82 1.11.82 2.24v3.32c0 .32.22.7.83.58A12 12 0 0 0 12 .5Z"/></svg>`)
 )
-
-// DefaultFuncMap is retained only for the NewWithDB() shortcut path.
-// The full theme entrypoint (New) routes funcs through core BaseFuncMap +
-// InitBase extras, so this map should stay narrowly scoped.
-func DefaultFuncMap() template.FuncMap {
-	return template.FuncMap{
-		"formatDate": func(t *time.Time) string {
-			if t == nil {
-				return ""
-			}
-			return t.Format("Jan 2, 2006")
-		},
-		"truncate": func(s string, n int) string {
-			if len(s) <= n {
-				return s
-			}
-			return s[:n] + "..."
-		},
-		"lower": strings.ToLower,
-		"stripTags": func(s string) string {
-			return strings.TrimSpace(reHTMLTags.ReplaceAllString(s, " "))
-		},
-		"seq": func(n int) []int {
-			s := make([]int, n)
-			for i := range s {
-				s[i] = i + 1
-			}
-			return s
-		},
-		"settingOr": func(m map[string]string, key, def string) string {
-			if m != nil {
-				if v, ok := m[key]; ok && v != "" {
-					return v
-				}
-			}
-			return def
-		},
-		"socialLinks": atelierSocialLinks,
-	}
-}

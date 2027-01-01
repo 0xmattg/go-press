@@ -173,14 +173,14 @@
 <div class="ml-subtab-panel" id="subtab-taxonomy-trans">
     <span id="taxonomy-translations"></span>
     <h3 class="ts-section-title">{{X $ "plugin.multilang.taxonomy.title" "分类与标签翻译"}}</h3>
-    <p class="ts-hint">{{X $ "plugin.multilang.taxonomy.hint" "基础路径 category / tag 保持不变；选择独立翻译后，每种语言使用各自的名称、Slug、描述和层级。共享模式保持现有网站行为。"}}</p>
+    <p class="ts-hint">{{X $ "plugin.multilang.taxonomy.hint" "每种分类的网址前缀保持不变。选择独立翻译后，每种语言使用各自的名称、Slug、描述和层级；共享模式下所有语言使用同一套分类。"}}</p>
 
     <div class="ml-tax-policy-grid">
         {{range .TaxonomyPolicies}}
         <label class="ml-tax-policy-card">
             <span><strong>{{adminTaxonomyLabel $.AdminLanguage .Type .Label}}</strong><code>{{.Type}}</code></span>
             <select name="plugin_multilang_taxonomy_{{.Type}}_mode" aria-label="{{adminTaxonomyLabel $.AdminLanguage .Type .Label}} {{X $ "plugin.multilang.taxonomy.mode" "翻译模式"}}">
-                <option value="shared" {{if eq .Mode "shared"}}selected{{end}}>{{X $ "plugin.multilang.taxonomy.shared" "共享（兼容现有行为）"}}</option>
+                <option value="shared" {{if eq .Mode "shared"}}selected{{end}}>{{X $ "plugin.multilang.taxonomy.shared" "共享（所有语言用同一套）"}}</option>
                 <option value="translated_only" {{if eq .Mode "translated_only"}}selected{{end}}>{{X $ "plugin.multilang.taxonomy.independent" "按语言独立翻译"}}</option>
             </select>
         </label>
@@ -223,7 +223,7 @@
     <div class="ml-empty-state"><p>{{X $ "plugin.multilang.taxonomy.empty" "暂无分类或标签数据。"}}</p></div>
     {{end}}
     {{else}}
-    <div class="ml-empty-state"><p>{{X $ "plugin.multilang.taxonomy.enable_hint" "先将 Category 或 Tag 切换为“按语言独立翻译”并保存设置，随后即可在这里建立翻译关系。"}}</p></div>
+    <div class="ml-empty-state"><p>{{X $ "plugin.multilang.taxonomy.enable_hint" "先把某种分类切换为“按语言独立翻译”并保存设置，随后即可在这里建立翻译关系。"}}</p></div>
     {{end}}
 </div><!-- /subtab-taxonomy-trans -->
 

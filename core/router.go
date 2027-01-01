@@ -13,6 +13,8 @@ package core
 import (
 	"context"
 	"net/http"
+	"net/url"
+	"os"
 	"strings"
 	"time"
 
@@ -65,6 +67,8 @@ func (e *Engine) SetupRouter() *gin.Engine {
 	// Page cache middleware (only effective when cache is available)
 	// Fire early middleware hook (runs BEFORE page cache — for plugins like multilang)
 	e.Hooks.DoAction(context.Background(), "middleware.early", r)
+	// LEGACY(taxonomy-url-prefix): see rewrite.Engine.RenamedTaxonomyPath.
+	r.Use(e.redirectRenamedTaxonomy)
 	if e.FrontendAuth != nil {
 		r.Use(e.FrontendAuth.Middleware())
 	}
@@ -95,13 +99,24 @@ func (e *Engine) SetupRouter() *gin.Engine {
 	r.GET("/sitemap.xml", serveSitemap)
 	r.HEAD("/sitemap.xml", serveSitemap)
 
-	// robots.txt
+	// robots.txt and llms.txt: the site owner's own file wins. Without one,
+	// robots.txt allows everything and llms.txt does not exist.
 	serveRobots := func(c *gin.Context) {
+		if e.serveSiteTextFile(c, "robots.txt") {
+			return
+		}
 		c.Header("Content-Type", "text/plain")
 		c.String(http.StatusOK, "User-agent: *\nAllow: /\nSitemap: %s/sitemap.xml\n", e.Config.Site.URL)
 	}
 	r.GET("/robots.txt", serveRobots)
 	r.HEAD("/robots.txt", serveRobots)
+	serveLLMs := func(c *gin.Context) {
+		if !e.serveSiteTextFile(c, "llms.txt") {
+			e.themeDispatcher(c)
+		}
+	}
+	r.GET("/llms.txt", serveLLMs)
+	r.HEAD("/llms.txt", serveLLMs)
 
 	// Site favicon generated from the site_icon setting.
 	serveFavicon := func(c *gin.Context) {
@@ -220,11 +235,40 @@ func (e *Engine) themeDispatcher(c *gin.Context) {
 	theme.ServeHTTP(c)
 }
 
+// redirectRenamedTaxonomy sends a term page asked for by the taxonomy's name
+// to the page under its URL prefix, keeping the language and the query.
+//
+// LEGACY(taxonomy-url-prefix): see rewrite.Engine.RenamedTaxonomyPath.
+func (e *Engine) redirectRenamedTaxonomy(c *gin.Context) {
+	if e.Rewrite == nil || (c.Request.Method != http.MethodGet && c.Request.Method != http.MethodHead) {
+		return
+	}
+	path, renamed := e.Rewrite.RenamedTaxonomyPath(c.Request.URL.Path)
+	if !renamed {
+		return
+	}
+	target := url.URL{Path: coreI18n.URLLanguagePrefix(c.Request) + path, RawQuery: c.Request.URL.RawQuery}
+	c.Redirect(http.StatusMovedPermanently, target.String())
+	c.Abort()
+}
+
+// serveSiteTextFile answers with a UTF-8 text file from the site's public
+// directory. It reports false, and writes nothing, when there is no such file.
+func (e *Engine) serveSiteTextFile(c *gin.Context, name string) bool {
+	path := e.SitePublicPath(name)
+	if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
+		return false
+	}
+	c.Header("Content-Type", "text/plain; charset=utf-8")
+	c.File(path)
+	return true
+}
+
 // singleLanguagePaths have one address whatever the visitor's language: the
 // admin area, machine endpoints and files. /zh/admin is not the admin area.
 var singleLanguagePaths = []string{
 	"/admin", "/api", "/auth", "/static", "/swagger",
-	"/health", "/readyz", "/sitemap.xml", "/robots.txt", "/favicon.ico",
+	"/health", "/readyz", "/sitemap.xml", "/robots.txt", "/llms.txt", "/favicon.ico",
 }
 
 // routeByLanguage records the request's language prefix, if a plugin claims

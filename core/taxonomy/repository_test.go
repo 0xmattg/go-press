@@ -82,6 +82,8 @@ func taxonomyCommandRuntime(t *testing.T) (*gorm.DB, *CommandService) {
 	return db, commands
 }
 
+// A slug is unique inside one taxonomy and one language. Terms of different
+// taxonomies have different addresses, with and without a language scope.
 func TestCommandServiceAllowsSameSlugAcrossScopesButNotInsideOneScope(t *testing.T) {
 	_, commands := taxonomyCommandRuntime(t)
 	en := &Taxonomy{Taxonomy: "category", Term: Term{Name: "News", Slug: "news"}}
@@ -92,9 +94,18 @@ func TestCommandServiceAllowsSameSlugAcrossScopesButNotInsideOneScope(t *testing
 	if err := commands.Create(taxonomyLanguageContext("zh"), zh); err != nil {
 		t.Fatalf("cross-language slug was rejected: %v", err)
 	}
-	duplicate := &Taxonomy{Taxonomy: "tag", Term: Term{Name: "重复", Slug: "news"}}
-	if err := commands.Create(taxonomyLanguageContext("zh"), duplicate); !errors.Is(err, ErrTaxonomySlugConflict) {
-		t.Fatalf("same-scope duplicate error = %v", err)
+	for name, ctx := range map[string]context.Context{"zh": taxonomyLanguageContext("zh"), "no scope": context.Background()} {
+		duplicate := &Taxonomy{Taxonomy: "category", Term: Term{Name: "重复", Slug: "news"}}
+		if err := commands.Create(ctx, duplicate); !errors.Is(err, ErrTaxonomySlugConflict) {
+			t.Fatalf("%s: duplicate in one taxonomy: error = %v", name, err)
+		}
+	}
+	tag := &Taxonomy{Taxonomy: "tag", Term: Term{Name: "News", Slug: "news"}}
+	if err := commands.Create(context.Background(), tag); err != nil {
+		t.Fatalf("the slug of a category was refused for a tag: %v", err)
+	}
+	if err := commands.Create(context.Background(), &Taxonomy{Taxonomy: "tag", Term: Term{Name: "Again", Slug: "news"}}); !errors.Is(err, ErrTaxonomySlugConflict) {
+		t.Fatalf("duplicate tag: error = %v", err)
 	}
 }
 

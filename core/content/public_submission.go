@@ -57,6 +57,22 @@ type PublicSubmissionService struct {
 	rbac      *user.RBAC
 	now       func() time.Time
 	userLocks [64]sync.Mutex
+	changed   func()
+}
+
+// SetChangeObserver registers a function that runs after a member's create,
+// edit or delete is committed. Engine uses it to drop cached pages. It is not
+// a content.* hook: those describe changes made through CommandService.
+func (s *PublicSubmissionService) SetChangeObserver(changed func()) {
+	if s != nil {
+		s.changed = changed
+	}
+}
+
+func (s *PublicSubmissionService) notifyChanged() {
+	if s.changed != nil {
+		s.changed()
+	}
 }
 
 func NewPublicSubmissionService(repo *Repository, users *user.Repository, registry *Registry, rbac *user.RBAC) *PublicSubmissionService {
@@ -110,6 +126,7 @@ func (s *PublicSubmissionService) CreateOwn(c *gin.Context, input PublicSubmissi
 	if err := s.repo.createWithMeta(c.Request.Context(), item, input.Meta, reserveSlug); err != nil {
 		return nil, err
 	}
+	s.notifyChanged()
 	return item, nil
 }
 
@@ -168,6 +185,7 @@ func (s *PublicSubmissionService) UpdateOwn(c *gin.Context, id uint, input Publi
 	}); err != nil {
 		return nil, err
 	}
+	s.notifyChanged()
 	return item, nil
 }
 
@@ -189,7 +207,11 @@ func (s *PublicSubmissionService) TrashOwn(c *gin.Context, contentType string, u
 	if item.Type != contentType || item.AuthorID != account.ID || item.Status == StatusTrash {
 		return ErrPublicSubmissionNotFound
 	}
-	return s.repo.Trash(item.ID)
+	if err := s.repo.Trash(item.ID); err != nil {
+		return err
+	}
+	s.notifyChanged()
+	return nil
 }
 
 func (s *PublicSubmissionService) authorize(c *gin.Context, userID uint, contentType, action string) (*user.User, *ContentTypeDef, error) {

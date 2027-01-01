@@ -4,7 +4,11 @@ This page covers the storefront domain services: the product catalog, the cart, 
 
 ## Catalog
 
-`product` is a normal content type (`HasArchive`, rewrite slug `store`, taxonomies `product_cat`/`product_tag`), so it reuses admin CRUD, SEO, sitemap, and the theme's archive/detail templates. Its commerce fields live in two tables:
+`product` is a normal content type (`HasArchive`, rewrite slug `store`, taxonomies `product_cat`/`product_tag`), so it reuses admin CRUD, SEO, sitemap, and the theme's archive/detail templates. Category and tag pages are `/product-category/{term}` and `/product-tag/{term}`; the earlier `/product_cat/` and `/product_tag/` addresses redirect there with a `301`.
+
+Product pages describe themselves to search engines as a schema.org `Product` with name, picture, description, and SKU. The offer (price, currency, availability) is added only when the product has a price and can be ordered directly. Ratings and brands are never stated, because Commerce does not record them.
+
+Its commerce fields live in two tables:
 
 - **`product_data`** — the authoritative per-product commerce record (SKU, price, sale price, stock, tax class, weight), keyed by content id.
 - **`product_lookup`** — a denormalized row (effective price, in-stock) refreshed on every save, used for fast catalog listing and filtering.
@@ -110,5 +114,7 @@ The order-received template is `Heading`-parametrized and shared across checkout
 ## Confirmation email
 
 On the `paid` transition, Commerce sends a confirmation email asynchronously via the core `Workers` pool + `Mail` service (mirroring the `notification` package's contact-message notifier). The email link carries the order access key.
+
+The order records the language of the checkout page (`orders.language`, empty for the site's default language), and the email is written in that language. Orders placed before this field existed use the default language.
 
 Next: [Payments](payments.md).

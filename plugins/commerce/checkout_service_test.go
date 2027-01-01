@@ -87,7 +87,7 @@ var commerceTestSchema = []string{
 		id INTEGER PRIMARY KEY AUTOINCREMENT, number TEXT UNIQUE, checkout_key TEXT UNIQUE,
 		checkout_cart_id INTEGER, access_key TEXT, status TEXT,
 		user_id INTEGER, email TEXT, currency TEXT, subtotal INTEGER, discount_total INTEGER,
-		shipping_total INTEGER, tax_total INTEGER, grand_total INTEGER, payment_method TEXT,
+		shipping_total INTEGER, tax_total INTEGER, grand_total INTEGER, payment_method TEXT, language TEXT,
 		created_at DATETIME, updated_at DATETIME, paid_at DATETIME
 	)`,
 	`CREATE TABLE gp_plgn_commerce_order_items (

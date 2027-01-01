@@ -7,7 +7,7 @@
 
 <section class="af-card-grid">
     {{range .Items}}
-    <a class="af-archive-card" href="{{.DetailURL}}">
+    <a class="af-archive-card" href="{{langPrefixURL $.Ctx .DetailURL}}">
         <div class="af-card-media">{{if .ImageURL}}{{responsiveImage .ImageURL .Title "" "(max-width: 768px) 100vw, 33vw" "lazy"}}{{end}}</div>
         <span>{{.TypeLabel}}</span>
         <h2>{{.Title}}</h2>

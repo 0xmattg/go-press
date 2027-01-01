@@ -51,6 +51,7 @@ data unless an explicit uninstall workflow says otherwise.
 | `admin.dashboard.widgets` | Add permission-aware dashboard summaries. |
 | `seo.content.meta` | Transform single-page SEO metadata. |
 | `seo.taxonomy.meta` | Add canonical alternates to taxonomy archives. |
+| `seo.page.meta` | Transform the SEO metadata of the home page and content type archives. |
 | `theme.head.end`, `theme.body.open`, `theme.footer.end` | Inject site-level markup at semantic frontend slots. |
 | `header.nav.after` | Add a primary-navigation extension item. |
 

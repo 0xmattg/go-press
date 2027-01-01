@@ -4,7 +4,11 @@
 
 ## 目录
 
-`product` 是普通内容类型（`HasArchive`、rewrite slug 为 `store`、taxonomies `product_cat`/`product_tag`），因此复用后台 CRUD、SEO、sitemap 与主题的归档/详情模板。其电商字段存在两张表：
+`product` 是普通内容类型（`HasArchive`、rewrite slug 为 `store`、taxonomies `product_cat`/`product_tag`），因此复用后台 CRUD、SEO、sitemap 与主题的归档/详情模板。分类页和标签页的地址是 `/product-category/{term}` 和 `/product-tag/{term}`；以前的 `/product_cat/`、`/product_tag/` 地址会 `301` 到新地址。
+
+商品页向搜索引擎输出 schema.org `Product`，包含名称、图片、描述和 SKU。商品有价格并且可以直接下单时，才会输出报价（价格、币种、库存状态）。Commerce 没有评分和品牌数据，所以不输出这两项。
+
+其电商字段存在两张表：
 
 - **`product_data`** —— 权威的逐商品电商记录（SKU、价格、促销价、库存、税类、重量），以 content id 为键。
 - **`product_lookup`** —— 冗余行（有效价、是否有货），每次保存刷新，用于目录快速列表与筛选。
@@ -110,5 +114,7 @@ cancelled/failed ──迟到的资金确认──► reconciliation ──全�
 ## 确认邮件
 
 在 `paid` 转移时，Commerce 经 core `Workers` 池 + `Mail` 服务异步发确认邮件（仿 `notification` 包的联系留言通知器）。邮件链接携带订单访问密钥。
+
+订单会记录结账页面的语言（`orders.language`，站点默认语言时为空），邮件按这个语言书写。在有这个字段之前下的订单使用默认语言。
 
 下一页：[支付](payments.md)。

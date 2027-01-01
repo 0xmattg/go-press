@@ -1,7 +1,6 @@
 package financialnews
 
 import (
-	"fmt"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -270,46 +269,6 @@ func (s *PageService) GetAboutData() (*AboutData, error) {
 	return &AboutData{
 		PageData: s.buildPageData("关于我们", "about"),
 	}, nil
-}
-
-// PostDetailData holds data for the single blog post page.
-type PostDetailData struct {
-	PageData
-	Item        content.Content
-	Categories  []CategoryView
-	Tags        []TagView
-	LatestPosts []ArticleView
-}
-
-func (s *PageService) GetPostDetailData(slug string) (*PostDetailData, error) {
-	item, err := s.Content.FindBySlugScoped(s.ReqCtx, "post", slug)
-	if err != nil || item == nil {
-		return nil, fmt.Errorf("post %q not found", slug)
-	}
-	if item.Status != content.StatusPublished {
-		return nil, fmt.Errorf("post %q not published", slug)
-	}
-
-	var categories []CategoryView
-	var tags []TagView
-	if s.Tax != nil {
-		cats, _ := s.Tax.GetContentTaxonomies(item.ID, "category")
-		categories = toCategoryViews(cats)
-		tagItems, _ := s.Tax.GetContentTaxonomies(item.ID, "tag")
-		tags = toTagViews(tagItems)
-	}
-
-	latestPosts := s.getLatestNews(5)
-
-	data := &PostDetailData{
-		PageData:    s.buildPageData(item.Title, "articles"),
-		Item:        *item,
-		Categories:  categories,
-		Tags:        tags,
-		LatestPosts: latestPosts,
-	}
-	data.SEO = s.BuildContentSEO(item, "post")
-	return data, nil
 }
 
 // ======== Model Converters ========

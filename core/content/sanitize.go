@@ -23,12 +23,19 @@ var (
 
 // SanitizeHTML removes executable or otherwise unsafe markup while preserving
 // the rich-text structures supported by the editor, including tables.
+//
+// Links to other sites get rel="nofollow". Links within the site, which have no
+// host name, do not: search engines must be able to follow them. A rel written
+// by the author is dropped, and templates sanitize again when they print stored
+// HTML, so the rule also applies to rows saved under an older one.
 func SanitizeHTML(value string) string {
 	if strings.TrimSpace(value) == "" {
 		return value
 	}
 	richTextPolicyOnce.Do(func() {
 		richTextPolicy = bluemonday.UGCPolicy()
+		richTextPolicy.RequireNoFollowOnLinks(false)
+		richTextPolicy.RequireNoFollowOnFullyQualifiedLinks(true)
 	})
 	return richTextPolicy.Sanitize(value)
 }

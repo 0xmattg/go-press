@@ -2,10 +2,12 @@ package multilang
 
 import (
 	"database/sql"
+	"fmt"
 	"html/template"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -111,7 +113,7 @@ func multilangTaxonomyTestPlugin(t *testing.T) (*Plugin, *gorm.DB) {
 		`CREATE TABLE gp_terms (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, slug TEXT NOT NULL)`,
 		`CREATE TABLE gp_taxonomies (id INTEGER PRIMARY KEY AUTOINCREMENT, term_id INTEGER NOT NULL, taxonomy TEXT NOT NULL, description TEXT, parent_id INTEGER, count INTEGER DEFAULT 0)`,
 		`CREATE TABLE gp_term_relationships (content_id INTEGER NOT NULL, taxonomy_id INTEGER NOT NULL, sort_order INTEGER DEFAULT 0, PRIMARY KEY (content_id, taxonomy_id))`,
-		`CREATE TABLE gp_contents (id INTEGER PRIMARY KEY, type TEXT NOT NULL, status TEXT NOT NULL, published_at DATETIME, deleted_at DATETIME)`,
+		`CREATE TABLE gp_contents (id INTEGER PRIMARY KEY, type TEXT NOT NULL, status TEXT NOT NULL, title TEXT NOT NULL DEFAULT '', slug TEXT NOT NULL DEFAULT '', content TEXT, excerpt TEXT, image_url TEXT, author_id INTEGER, parent_id INTEGER, sort_order INTEGER DEFAULT 0, comment_status TEXT, published_at DATETIME, created_at DATETIME, updated_at DATETIME, deleted_at DATETIME)`,
 		`CREATE TABLE gp_plgn_multilang_translations (id INTEGER PRIMARY KEY AUTOINCREMENT, content_id INTEGER NOT NULL, language_code TEXT NOT NULL)`,
 		`CREATE TABLE gp_plgn_multilang_languages (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL, name TEXT NOT NULL, flag TEXT, is_default BOOLEAN, sort_order INTEGER, active BOOLEAN)`,
 		`CREATE TABLE gp_plgn_multilang_taxonomy_translation_groups (id INTEGER PRIMARY KEY AUTOINCREMENT, taxonomy_type TEXT NOT NULL, created_at DATETIME)`,
@@ -127,7 +129,7 @@ func multilangTaxonomyTestPlugin(t *testing.T) (*Plugin, *gorm.DB) {
 	registry := content.NewRegistry()
 	registry.RegisterTaxonomy(content.TaxonomyDef{Name: "category", Label: "Category", LabelPlural: "Categories", Hierarchical: true})
 	engine := &core.Engine{
-		DB: db, Registry: registry, Taxonomy: taxonomy.NewRepository(db),
+		DB: db, Registry: registry, Taxonomy: taxonomy.NewRepository(db), Content: content.NewRepository(db),
 		Options: option.NewMemoryStore(map[string]string{taxonomyModeOption("category"): taxonomyModeTranslatedOnly}),
 	}
 	engine.Rewrite = rewrite.NewEngine(registry)
@@ -407,16 +409,43 @@ func TestTaxonomyTranslationScopesAndSwitchesToTranslatedSlug(t *testing.T) {
 	if !matched || path != "/zh/category/xinwen" {
 		t.Fatalf("translated path = %q matched=%v", path, matched)
 	}
-	entry := &rewrite.SitemapEntry{
-		TaxonomyType: "category", TaxonomyID: enTax.ID,
-		URL: rewrite.SitemapURL{Loc: "https://example.test/category/news"},
+	// Each term is one sitemap entry. A term without articles in its language
+	// is neither listed nor offered as a translation.
+	sitemapEntry := func(taxID uint, slug string) *rewrite.SitemapEntry {
+		entry := &rewrite.SitemapEntry{
+			TaxonomyType: "category", TaxonomyID: taxID,
+			URL: rewrite.SitemapURL{Loc: "https://example.test/category/" + slug},
+		}
+		p.sitemapTransformer(entry)
+		return entry
 	}
-	p.sitemapTransformer(entry)
-	if entry.Skip || len(entry.Extra) != 1 || entry.Extra[0].Loc != "https://example.test/zh/category/xinwen" {
-		t.Fatalf("taxonomy sitemap entry = %#v", entry)
+	addArticle := func(id int, taxID uint, lang string) {
+		for _, stmt := range []string{
+			fmt.Sprintf(`INSERT INTO gp_contents (id, type, status, published_at) VALUES (%d, 'post', 'published', '2026-01-01')`, id),
+			fmt.Sprintf(`INSERT INTO gp_plgn_multilang_translations (content_id, language_code) VALUES (%d, '%s')`, id, lang),
+			fmt.Sprintf(`INSERT INTO gp_term_relationships (content_id, taxonomy_id) VALUES (%d, %d)`, id, taxID),
+		} {
+			if err := db.Exec(stmt).Error; err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
-	if len(entry.URL.Alternates) != 3 {
-		t.Fatalf("taxonomy sitemap alternates = %#v", entry.URL.Alternates)
+	addArticle(1, enTax.ID, "en")
+	if entry := sitemapEntry(enTax.ID, "news"); entry.Skip || entry.URL.Loc != "https://example.test/category/news" || len(entry.URL.Alternates) != 0 {
+		t.Fatalf("entry without a usable translation = %#v", entry)
+	}
+	if entry := sitemapEntry(zhTax.ID, "xinwen"); !entry.Skip {
+		t.Fatalf("empty Chinese term is listed: %#v", entry)
+	}
+	addArticle(2, zhTax.ID, "zh")
+	for taxID, want := range map[uint]string{enTax.ID: "https://example.test/category/news", zhTax.ID: "https://example.test/zh/category/xinwen"} {
+		entry := sitemapEntry(taxID, "news")
+		if entry.Skip || entry.URL.Loc != want || len(entry.Extra) != 0 {
+			t.Fatalf("taxonomy sitemap entry = %#v, want only %s", entry, want)
+		}
+		if len(entry.URL.Alternates) != 3 {
+			t.Fatalf("taxonomy sitemap alternates = %#v", entry.URL.Alternates)
+		}
 	}
 	if err := p.ValidateSettings(map[string]string{taxonomyModeOption("category"): taxonomyModeShared}); err == nil {
 		t.Fatal("translated taxonomy switched back to shared mode")
@@ -432,6 +461,27 @@ func TestTaxonomyTranslationScopesAndSwitchesToTranslatedSlug(t *testing.T) {
 	}
 	if err := p.ValidateSettings(map[string]string{taxonomyModeOption("category"): taxonomyModeShared}); err != nil {
 		t.Fatalf("shared mode remained blocked after translation group cleanup: %v", err)
+	}
+}
+
+// TestEveryRegisteredTaxonomyCanBeTranslated covers taxonomies that a plugin or
+// theme adds, such as product categories: they stay shared until the operator
+// switches them.
+func TestEveryRegisteredTaxonomyCanBeTranslated(t *testing.T) {
+	p, _ := multilangTaxonomyTestPlugin(t)
+	p.engine.Registry.RegisterTaxonomy(content.TaxonomyDef{Name: "product_cat", Label: "Product category", LabelPlural: "Product categories"})
+	data := map[string]interface{}{}
+	p.taxonomySettingsData(data, nil, "en")
+	policies, _ := data["TaxonomyPolicies"].([]TaxonomyPolicyView)
+	if len(policies) != 2 || policies[1].Type != "product_cat" || policies[1].Mode != taxonomyModeShared {
+		t.Fatalf("taxonomy policies = %#v", policies)
+	}
+	if got := p.translatedTaxonomyTypes(); !slices.Equal(got, []string{"category"}) {
+		t.Fatalf("translated taxonomies = %v", got)
+	}
+	p.engine.Options = option.NewMemoryStore(map[string]string{taxonomyModeOption("product_cat"): taxonomyModeTranslatedOnly})
+	if got := p.translatedTaxonomyTypes(); !slices.Equal(got, []string{"product_cat"}) {
+		t.Fatalf("translated taxonomies after the switch = %v", got)
 	}
 }
 

@@ -35,6 +35,7 @@ func stubFuncs() template.FuncMap {
 		"responsiveImage":         html,
 		"responsiveImagePriority": html,
 		"safeHTML":                html,
+		"pageTitleFor":            func(_ interface{}, fallback string) string { return fallback },
 		"isMenuURLActive":         boolFn,
 		"isLoggedIn":              boolFn,
 		"loginURL":                str,

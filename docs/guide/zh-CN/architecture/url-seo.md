@@ -10,6 +10,7 @@ GoPress 把 URL 与 SEO 元数据作为框架级能力：主题负责模板和�
 - **永久链接** — 由内容类型的 `rewrite_slug` 决定 URL 结构，例如主题声明的 `product` 可以使用 `/products/:slug`，文章可以使用 `/blog/:slug`
 - **模板映射** — 内容类型可通过 `templates = { archive = "...", single = "..." }` 指定归档/详情页使用哪个 `templates/pages/*.tmpl`，避免在 Go handler 中写特殊分支
 - **301/302 重定向** — 数据库驱动，内存缓存，命中计数
+- **哪些类型有公开页面** — 有归档页（`has_archive = true`）或直接位于根路径（`rootless`）的内容类型才有公开页面。其他类型只供内部使用，不能按地址打开，也不进 Sitemap，例如联系留言和插件只用来存数据的条目
 
 `product` / `service` / `showcase` 都不是 core 内置假设，只是示例主题常用的业务类型。真正的 URL 行为来自当前注册表：
 
@@ -23,13 +24,34 @@ templates = { archive = "products", single = "product-detail" }
 
 这个配置会产生 `/modules` 和 `/modules/{slug}`，同时复用 `products` / `product-detail` 页面模板。后台 CRUD、REST API、SEO canonical、Sitemap 和前台动态渲染都会读取同一个内容类型定义。
 
+### 分类法的网址前缀
+
+Term 页面的地址是 `/{前缀}/{term}`。前缀默认是分类法的名称，注册分类法的插件可以用
+`RewriteSlug` 另设：
+
+```go
+registry.RegisterTaxonomy(content.TaxonomyDef{
+    Name:        "product_cat",
+    RewriteSlug: "product-category", // /product-category/{term}
+})
+```
+
+数据库、查询、模板和权限仍然使用名称，变的只是地址。访问旧名称下的地址会 `301` 到新地址，
+语言前缀和查询参数保留。由地址判断分类法时调用 `Registry.TaxonomyByURLPrefix`，不要用
+`GetTaxonomy`；生成地址时调用 `Engine.BuildTaxonomyURL` 或模板函数 `taxonomyURL`。
+
 ## XML Sitemap
 
 - **自动生成** — 包含所有已发布内容及分类法（category/tag）URL
 - **后台一键手动生成** — 「系统设置」中提供按钮触发，静态副本写入当前站点的 `public/sitemap.xml`，例如 `sites/example.com/public/sitemap.xml`
-- **多语言 hreflang** — 核心 `SitemapGenerator` 暴露 `AddTransformer()` Hook 和 `xhtml:link rel="alternate"` 命名空间，多语言插件注册 transformer 后自动为每条 URL 输出 `<xhtml:link hreflang="...">` 备选链接，并把非默认语言版本作为独立 `<url>` 追加，便于 Google 识别翻译组。**主题/核心零改动**
+- **多语言 hreflang** — 核心 `SitemapGenerator` 暴露 `AddTransformer()` Hook 和 `xhtml:link rel="alternate"` 命名空间，多语言插件注册 transformer 后为有译文的 URL 输出 `<xhtml:link hreflang="...">` 备选链接；每个语言版本各占一条 `<url>`，不会重复，便于 Google 识别翻译组。**主题/核心零改动**
 
-前台 `/sitemap.xml` 仍由当前站点进程动态输出，并同时支持 `GET` 和 `HEAD`。`public/` 是站点级公开生成物目录，后续 `robots.txt`、`llms.txt` 等也应放在这里，避免多站点共用应用根目录时互相覆盖。
+前台 `/sitemap.xml` 仍由当前站点进程动态输出，并同时支持 `GET` 和 `HEAD`。`public/` 是站点级公开文件目录，多站点共用应用根目录时不会互相覆盖。
+
+## robots.txt 与 llms.txt
+
+把自己的 `robots.txt` 或 `llms.txt` 放进当前站点的 `public/` 目录，就会原样输出，不需要重启。
+没有文件时，`/robots.txt` 允许全部抓取并给出 Sitemap 地址，`/llms.txt` 不存在。
 
 ## SEO Meta
 
@@ -39,6 +61,9 @@ templates = { archive = "products", single = "product-detail" }
 - `<link rel="canonical">`
 - `og:title` / `og:description` / `og:image` / `og:type`
 - JSON-LD（Article / WebSite schema）
+
+Term 填了描述时，描述会成为归档页的 meta description。自动生成的描述最多 160 个字符，
+不会从一个字中间截断。
 
 Taxonomy 归档会生成独立的自引用 canonical。请求感知 SEO 渲染还会在非默认
 语言下保留当前语言前缀，使 canonical 与页面实际 URL 一致。
@@ -53,7 +78,7 @@ Taxonomy 归档会生成独立的自引用 canonical。请求感知 SEO 渲染�
 
 ## Per-content SEO 覆盖（插件路线）
 
-`seo.content.meta` 过滤器允许插件在 SEO 渲染前修改单页 `SEOMeta`。配套：
+`seo.content.meta` 过滤器允许插件在 SEO 渲染前修改单页 `SEOMeta`；taxonomy 归档用 `seo.taxonomy.meta`，首页和内容类型归档用 `seo.page.meta`。配套：
 
 - `admin.content_form.fields` — 内容编辑页 meta box 插槽
 - `admin.content.saved` — 内容保存动作

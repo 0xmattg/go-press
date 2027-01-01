@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/0xmattg/go-press/pkg/dbprefix"
+	"github.com/0xmattg/go-press/pkg/textutil"
 
 	"gorm.io/gorm"
 )
@@ -172,11 +173,7 @@ func summarizeArguments(raw json.RawMessage) string {
 }
 
 func truncate(value string, length int) string {
-	value = strings.TrimSpace(value)
-	if len(value) <= length {
-		return value
-	}
-	return value[:length]
+	return textutil.Truncate(strings.TrimSpace(value), length, "")
 }
 
 var _ AuditRecorder = (*AuditStore)(nil)

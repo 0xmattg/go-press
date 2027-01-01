@@ -1224,14 +1224,17 @@ func (h *Handler) Dashboard(c *gin.Context) {
 	if !h.checkPermission(c, "dashboard", "read") {
 		return
 	}
-	stats := h.svc.GetDashboardStats()
-	logs := h.svc.ListRecentAuditLogs(10)
-	lang := h.svc.AdminLanguage()
-
-	h.render(c, "dashboard", gin.H{
-		"Title":  adminT(lang, "nav.dashboard"),
+	data := gin.H{
+		"Title":  adminT(h.svc.AdminLanguage(), "nav.dashboard"),
 		"Active": "dashboard",
-		"Stats":  stats,
-		"Logs":   logs,
-	})
+		"Stats":  h.svc.GetDashboardStats(),
+	}
+	// Every signed-in role has dashboard.read, ordinary members included. The
+	// activity list names other accounts and their IP addresses, so it needs
+	// the permission that opens the user list.
+	if h.svc.rbac.Can(c.GetString("admin_role"), h.mapResource("user"), "read") {
+		data["ShowActivity"] = true
+		data["Logs"] = h.svc.ListRecentAuditLogs(10)
+	}
+	h.render(c, "dashboard", data)
 }

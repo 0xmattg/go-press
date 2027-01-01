@@ -19,7 +19,7 @@ type ResolvedRoute struct {
 	Slug        string // e.g. "air-shower"
 	IsArchive   bool   // true = listing page, false = single item
 	IsTaxonomy  bool
-	TaxSlug     string // taxonomy slug when IsTaxonomy is true
+	TaxSlug     string // taxonomy name when IsTaxonomy is true, e.g. "product_cat"
 	TermSlug    string // term slug when IsTaxonomy is true
 	Page        int    // pagination page (0 = not paginated)
 }
@@ -39,7 +39,10 @@ func NewEngine(registry *content.Registry) *Engine {
 	return &Engine{registry: registry}
 }
 
-// Resolve maps a URL path to a content type, slug, and archive flag.
+// Resolve maps a URL path to a content type, slug, and archive flag. Types
+// without a public route, such as contact_message, never resolve: their rows
+// are for the admin only, whatever their status.
+//
 // Examples:
 //
 //	/products        → ContentType="product", IsArchive=true
@@ -61,14 +64,10 @@ func (e *Engine) Resolve(path string) *ResolvedRoute {
 		// Rootless types (pages) have no URL prefix; they resolve only through the
 		// flat fallback below. Skipping them here keeps a page's canonical URL at
 		// /{slug} and prevents a duplicate /{type-name}/{slug} from resolving.
-		if typeDef.Rewrite.Rootless {
+		if typeDef.Rewrite.Rootless || !typeDef.HasPublicRoute() {
 			continue
 		}
-		slug := typeDef.Rewrite.Slug
-		if slug == "" {
-			slug = typeDef.Name
-		}
-		if slug != prefix {
+		if contentTypePrefix(typeDef) != prefix {
 			continue
 		}
 
@@ -89,14 +88,7 @@ func (e *Engine) Resolve(path string) *ResolvedRoute {
 	}
 
 	// Check taxonomy rewrite rules
-	for _, taxDef := range e.registry.AllTaxonomies() {
-		taxSlug := taxDef.Name
-		if taxSlug != prefix {
-			continue
-		}
-		if len(parts) < 2 {
-			continue
-		}
+	if taxDef := e.registry.TaxonomyByURLPrefix(prefix); taxDef != nil && len(parts) > 1 {
 		return &ResolvedRoute{
 			IsTaxonomy: true,
 			TaxSlug:    taxDef.Name,
@@ -139,14 +131,18 @@ func (e *Engine) BuildURL(contentType, slug string) string {
 		}
 		return "/" + slug
 	}
-	prefix := typeDef.Rewrite.Slug
-	if prefix == "" {
-		prefix = typeDef.Name
-	}
+	prefix := contentTypePrefix(typeDef)
 	if slug == "" {
 		return "/" + prefix
 	}
 	return "/" + prefix + "/" + slug
+}
+
+func contentTypePrefix(typeDef *content.ContentTypeDef) string {
+	if typeDef.Rewrite.Slug != "" {
+		return typeDef.Rewrite.Slug
+	}
+	return typeDef.Name
 }
 
 // BuildArchiveURL generates the archive URL for a content type.
@@ -154,12 +150,47 @@ func (e *Engine) BuildArchiveURL(contentType string) string {
 	return e.BuildURL(contentType, "")
 }
 
-// BuildTaxonomyURL generates the public archive URL for a taxonomy term.
+// BuildTaxonomyURL generates the public archive URL for a taxonomy term, using
+// the taxonomy's own URL prefix when it declares one.
 func (e *Engine) BuildTaxonomyURL(taxonomy, term string) string {
+	if e.registry != nil {
+		if def := e.registry.GetTaxonomy(strings.Trim(taxonomy, "/")); def != nil {
+			taxonomy = def.URLPrefix()
+		}
+	}
 	return BuildTaxonomyURL(taxonomy, term)
 }
 
+// RenamedTaxonomyPath returns the current address of a term page asked for by
+// its taxonomy's name instead of its URL prefix, such as /product_cat/filters
+// when product_cat pages live under /product-category. ok is false for every
+// other path, including one that a content type or another taxonomy claims.
+//
+// LEGACY(taxonomy-url-prefix): term pages used to start with the taxonomy's
+// name. Menus, article links and search engines still hold those addresses, so
+// the router answers them with a 301. It only runs for taxonomies that declare
+// RewriteSlug, and before the page cache. It costs one registry lookup, so it
+// can stay for good; remove it only when no site receives the old addresses.
+func (e *Engine) RenamedTaxonomyPath(path string) (string, bool) {
+	prefix, rest, found := strings.Cut(strings.TrimPrefix(path, "/"), "/")
+	if !found || strings.Trim(rest, "/") == "" {
+		return "", false
+	}
+	def := e.registry.GetTaxonomy(prefix)
+	if def == nil || def.URLPrefix() == prefix || e.registry.TaxonomyByURLPrefix(prefix) != nil {
+		return "", false
+	}
+	for _, typeDef := range e.registry.AllTypes() {
+		if typeDef.HasPublicRoute() && !typeDef.Rewrite.Rootless && contentTypePrefix(typeDef) == prefix {
+			return "", false
+		}
+	}
+	return "/" + def.URLPrefix() + "/" + rest, true
+}
+
 // BuildTaxonomyURL generates a taxonomy term path without requiring an Engine.
+// It knows nothing of a taxonomy's own URL prefix, so call the Engine method
+// wherever an Engine is available.
 func BuildTaxonomyURL(taxonomy, term string) string {
 	taxonomy = strings.Trim(taxonomy, "/")
 	term = strings.Trim(term, "/")

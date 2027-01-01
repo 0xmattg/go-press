@@ -1,6 +1,6 @@
 [theme]
 name = "Modern Company"
-version = "1.0.14"
+version = "1.0.15"
 description = "A modern, professional company website theme for GoPress."
 author = "Hurricane Techs"
 
@@ -13,7 +13,7 @@ author = "Hurricane Techs"
 #              active it cannot be deactivated. Bump the constraint to ">=99.0.0"
 #              to test the version-mismatch block.
 [requires]
-core = ">=0.6.0"
+core = ">=0.7.65"
 plugins = [
   { slug = "seo-extras", version = ">=1.0.1" },
 ]

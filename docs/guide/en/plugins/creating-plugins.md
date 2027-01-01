@@ -233,6 +233,7 @@ the [Content and Taxonomy Scope APIs](../architecture/content-scope.md).
 | `admin.content.saved` | action | Persist extension-owned values after content save. |
 | `admin.dashboard.widgets` | filter | Add a trusted, permission-aware dashboard widget. |
 | `seo.content.meta` | filter | Transform per-content SEO metadata. |
+| `seo.page.meta` | filter | Transform the SEO metadata of the home page and content type archives. |
 | `theme.head.end`, `theme.body.open`, `theme.footer.end` | filter | Contribute frontend markup at semantic slots. |
 | `header.nav.after` | filter | Add a primary-navigation item. |
 

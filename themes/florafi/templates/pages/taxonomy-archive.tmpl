@@ -15,14 +15,14 @@
     <div class="ff-archive-grid">
         {{range .Items}}
         <article class="ff-archive-card">
-            <a class="ff-archive-media" href="{{.DetailURL}}">
+            <a class="ff-archive-media" href="{{langPrefixURL $.Ctx .DetailURL}}">
                 {{if .ImageURL}}{{responsiveImage .ImageURL .Title "" "(max-width: 768px) 100vw, 33vw" "lazy"}}{{else}}<span class="ff-card-icon">◇</span>{{end}}
             </a>
             <div class="ff-archive-body">
                 <span class="ff-card-eyebrow">{{.TypeLabel}}</span>
-                <h3><a href="{{.DetailURL}}">{{.Title}}</a></h3>
+                <h3><a href="{{langPrefixURL $.Ctx .DetailURL}}">{{.Title}}</a></h3>
                 {{if .Excerpt}}<p>{{truncate .Excerpt 150}}</p>{{end}}
-                <a class="ff-card-arrow" href="{{.DetailURL}}">{{T $.Ctx "btn_view_details"}} →</a>
+                <a class="ff-card-arrow" href="{{langPrefixURL $.Ctx .DetailURL}}">{{T $.Ctx "btn_view_details"}} →</a>
             </div>
         </article>
         {{end}}

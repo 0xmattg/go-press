@@ -40,8 +40,8 @@ core 的内容类型与 Rewrite 注册表，不硬编码 product、service 或 s
 
 ## Category 与 Tag 翻译策略
 
-第一版 taxonomy 翻译支持 core 的 `category` 和 `tag`。两种类型可以分别
-配置：
+所有已注册的 taxonomy 都可以翻译：core 的 `category` 和 `tag`，以及插件或主题
+注册的类型，例如商品分类。每种类型分别配置，没有配置的保持共享：
 
 | 模式 | 行为 | 兼容性 |
 |---|---|---|
@@ -78,8 +78,8 @@ Core 的 taxonomy 基础路径保持稳定，不参与翻译；只有语言前�
 跨地区输入和分享，本地语言 Slug 对读者更自然；建议站点统一选择一种规范并
 长期保持，已发布 Slug 变更时配置重定向。
 
-Slug 唯一性在当前 Taxonomy Scope 内校验。因此不同语言可以使用相同 Slug，
-同一语言内的重复项仍会被拒绝。
+Slug 唯一性按分类法在当前 Taxonomy Scope 内校验。因此不同语言可以使用相同 Slug，
+分类和标签之间也可以；同一分类法、同一语言内的重复项仍会被拒绝。
 
 ## 后台 Taxonomy 翻译流程
 
@@ -150,8 +150,11 @@ Alternate 链接来自真实翻译组，不通过猜测路径生成：
   与 `hreflang`。
 - `x-default` 指向默认语言规范 URL。
 - 共享 taxonomy 的 Sitemap 条目会在不同语言前缀下复用同一 Term Slug。
-- 缺少译文时不会输出虚假的 alternate。
-- Sitemap Transformer 对生成条目应用同一套规则。
+- 缺少译文时不会输出虚假的 alternate。归档页在某个语言下有已发布的该类型内容，
+  才算有这个语言的版本。
+- Sitemap 中每个页面只出现一次，使用它自己语言的地址。
+- 首页、归档页、内容页和独立翻译的 term 页，`<head>` 里的 `hreflang` 与
+  Sitemap 一致。
 
 ## 翻译管理
 

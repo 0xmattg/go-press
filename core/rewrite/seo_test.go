@@ -6,6 +6,7 @@ package rewrite
 import (
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func TestRenderHeadUsesGeneratedFaviconFirst(t *testing.T) {
@@ -63,5 +64,16 @@ func TestRenderHeadEmitsOpenGraphURLAndSiteName(t *testing.T) {
 	}
 	if strings.Contains(got, `name="twitter:`) {
 		t.Fatalf("core should not emit provider-specific Twitter Card tags:\n%s", got)
+	}
+}
+
+// Long text is cut between characters, not inside one.
+func TestMetaDescriptionCountsCharacters(t *testing.T) {
+	got := MetaDescription(strings.Repeat("洁净室 \n", 100))
+	if !utf8.ValidString(got) || utf8.RuneCountInString(got) > 160 || !strings.HasPrefix(got, "洁净室 洁净室") || !strings.HasSuffix(got, "...") {
+		t.Errorf("MetaDescription() = %q", got)
+	}
+	if got := MetaDescription(" Short \n text "); got != "Short text" {
+		t.Errorf("MetaDescription() = %q", got)
 	}
 }

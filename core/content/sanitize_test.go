@@ -55,3 +55,19 @@ func TestSanitizersRemoveInteractionAttributes(t *testing.T) {
 		}
 	}
 }
+
+// Links to other sites never pass on the site's standing; links to its own
+// pages do.
+func TestSanitizeHTMLMarksOnlyExternalLinksNofollow(t *testing.T) {
+	got := SanitizeHTML(`<p><a href="/store/hepa-filter">own</a> <a href="https://example.org/a">other</a> <a href="//example.org/b">other</a></p>`)
+	if !strings.Contains(got, `<a href="/store/hepa-filter">own</a>`) {
+		t.Errorf("internal link was changed: %s", got)
+	}
+	for _, href := range []string{"https://example.org/a", "//example.org/b"} {
+		_, after, _ := strings.Cut(got, `href="`+href+`"`)
+		tag, _, _ := strings.Cut(after, ">")
+		if !strings.Contains(tag, "nofollow") {
+			t.Errorf("link to %s is followed: %s", href, got)
+		}
+	}
+}

@@ -113,3 +113,11 @@ func TestToDTOSanitizesHistoricalContent(t *testing.T) {
 		t.Fatalf("DTO lost safe markup: %s", dto.Content)
 	}
 }
+
+// The Z at the end of a time means UTC, whatever zone the database uses.
+func TestTimesAreUTC(t *testing.T) {
+	local := time.Date(2026, 3, 1, 9, 30, 0, 0, time.FixedZone("UTC+8", 8*3600))
+	if got := toDTO(&content.Content{PublishedAt: &local, CreatedAt: local, UpdatedAt: local}); got.CreatedAt != "2026-03-01T01:30:00Z" || got.UpdatedAt != "2026-03-01T01:30:00Z" {
+		t.Errorf("times = %q, %q", got.CreatedAt, got.UpdatedAt)
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -17,6 +18,7 @@ import (
 	"github.com/0xmattg/go-press/core/taxonomy"
 	coreTheme "github.com/0xmattg/go-press/core/theme"
 	"github.com/0xmattg/go-press/pkg/dbprefix"
+	"github.com/0xmattg/go-press/pkg/textutil"
 )
 
 // ======== View Models ========
@@ -493,10 +495,10 @@ func compactExcerpt(excerpt, body string, max int) string {
 		text = stripHTMLTags(body)
 	}
 	text = strings.Join(strings.Fields(text), " ")
-	if max <= 0 || len(text) <= max {
+	if max <= 0 || utf8.RuneCountInString(text) <= max {
 		return text
 	}
-	return strings.TrimSpace(text[:max]) + "..."
+	return strings.TrimSpace(textutil.Truncate(text, max, "")) + "..."
 }
 
 func (s *PageService) buildPageData(title, activePage string) PageData {

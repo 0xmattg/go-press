@@ -303,7 +303,7 @@ The market answers with the themes that have a newer version:
 sites/
   localhost/
     config.toml
-    public/            generated sitemap.xml and future public artifacts
+    public/            generated sitemap.xml, your own robots.txt and llms.txt
     packages/
       archives/        installed theme packages (their original .zip files)
   example.com/

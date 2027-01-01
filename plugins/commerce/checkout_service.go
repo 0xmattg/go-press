@@ -136,7 +136,7 @@ func (s *CheckoutService) PlaceOrder(c *gin.Context, in CheckoutInput) (*Order, 
 		CheckoutKey: &checkoutKey, CheckoutCartID: &checkoutCartID,
 		Subtotal: totals.Subtotal, DiscountTotal: totals.DiscountTotal,
 		ShippingTotal: totals.ShippingTotal, TaxTotal: totals.TaxTotal, GrandTotal: totals.GrandTotal,
-		PaymentMethod: gateway.ID(),
+		PaymentMethod: gateway.ID(), Language: requestLanguage(c),
 	}
 	if u := user.CurrentUser(c); u != nil {
 		uid := u.ID

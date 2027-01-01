@@ -5,6 +5,7 @@
     <div class="container">
         <span class="section-label">{{if eq .TaxSlug "category"}}{{T $.Ctx "archive_label_category"}}{{else}}{{T $.Ctx "archive_label_tag"}}{{end}}</span>
         <h1>{{.TermName}}</h1>
+        {{with .TermDescription}}<p class="banner-subtitle">{{.}}</p>{{end}}
         <p class="banner-subtitle">{{len .Items}} {{T $.Ctx "archive_items_found"}}</p>
         <div class="breadcrumb">
             <a href="{{langPrefixURL $.Ctx "/"}}">{{T $.Ctx "nav_home"}}</a> <span>/</span>

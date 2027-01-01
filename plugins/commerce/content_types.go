@@ -16,6 +16,7 @@ func registerProductTypes(reg *content.Registry) {
 
 	reg.RegisterTaxonomy(content.TaxonomyDef{
 		Name:         "product_cat",
+		RewriteSlug:  "product-category",
 		Label:        "Product Category",
 		LabelPlural:  "Product Categories",
 		ContentTypes: []string{"product"},
@@ -23,6 +24,7 @@ func registerProductTypes(reg *content.Registry) {
 	})
 	reg.RegisterTaxonomy(content.TaxonomyDef{
 		Name:         "product_tag",
+		RewriteSlug:  "product-tag",
 		Label:        "Product Tag",
 		LabelPlural:  "Product Tags",
 		ContentTypes: []string{"product"},

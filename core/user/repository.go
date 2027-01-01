@@ -4,6 +4,8 @@
 package user
 
 import (
+	"errors"
+	"fmt"
 	"time"
 
 	"gorm.io/gorm"
@@ -48,6 +50,68 @@ func (r *Repository) Create(u *User) error {
 // Update updates an existing user.
 func (r *Repository) Update(u *User) error {
 	return r.db.Save(u).Error
+}
+
+// Errors of CreateAccount and UpdateAccount that name the field to change.
+var (
+	ErrUsernameTaken = errors.New("username is already in use")
+	ErrEmailTaken    = errors.New("email is already in use")
+)
+
+// CreateAccount is Create for an account that an administrator sets up. It
+// says which field another account already uses, and takes over the username
+// and email of deleted accounts: those rows stay in the table, where the
+// unique indexes would keep the names blocked for good.
+func (r *Repository) CreateAccount(u *User) error {
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		if err := claimNames(tx, u); err != nil {
+			return err
+		}
+		return tx.Create(u).Error
+	})
+}
+
+// UpdateAccount is Update with the checks of CreateAccount.
+func (r *Repository) UpdateAccount(u *User) error {
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		if err := claimNames(tx, u); err != nil {
+			return err
+		}
+		return tx.Save(u).Error
+	})
+}
+
+func claimNames(tx *gorm.DB, u *User) error {
+	query := tx.Unscoped().Where("id <> ?", u.ID)
+	if u.Email != nil {
+		query = query.Where("username = ? OR email = ?", u.Username, *u.Email)
+	} else {
+		query = query.Where("username = ?", u.Username)
+	}
+	var others []User
+	if err := query.Find(&others).Error; err != nil {
+		return err
+	}
+	for _, other := range others {
+		sameName := other.Username == u.Username
+		if !other.DeletedAt.Valid {
+			if sameName {
+				return ErrUsernameTaken
+			}
+			return ErrEmailTaken
+		}
+		released := map[string]interface{}{}
+		if sameName {
+			released["username"] = fmt.Sprintf("deleted-%d", other.ID)
+		}
+		if u.Email != nil && other.Email != nil && *other.Email == *u.Email {
+			released["email"] = nil
+		}
+		if err := tx.Unscoped().Model(&User{}).Where("id = ?", other.ID).Updates(released).Error; err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Delete soft-deletes a user.

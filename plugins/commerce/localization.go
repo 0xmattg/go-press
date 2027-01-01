@@ -42,6 +42,30 @@ func (p *Plugin) localURL(c *gin.Context, path string) string {
 	return coreTheme.LanguagePrefixURL(c, p.engine.I18n, path)
 }
 
+// requestLanguage returns the language of a storefront request, or "".
+func requestLanguage(c *gin.Context) string {
+	if c == nil {
+		return ""
+	}
+	return c.GetString(coreI18n.CtxKeyLang)
+}
+
+// languageContext stands in for a request in the given language. Text written
+// outside a request, such as an e-mail, then uses the same t and localURL as
+// the storefront. An empty language means the site's default.
+func (p *Plugin) languageContext(lang string) *gin.Context {
+	c := &gin.Context{}
+	if p == nil || p.engine == nil || p.engine.I18n == nil {
+		return c
+	}
+	if lang == "" {
+		lang = p.engine.I18n.DefaultLang()
+	}
+	c.Set(coreI18n.CtxKeyLang, lang)
+	c.Set(coreI18n.CtxKeyLocalizer, p.engine.I18n.NewLocalizer(lang))
+	return c
+}
+
 func (p *Plugin) adminLanguage() string {
 	if p != nil && p.engine != nil && p.engine.Options != nil {
 		return coreI18n.NormalizeLanguage(

@@ -64,8 +64,8 @@ e.Hooks.AddFilter(hook.URLLanguagePrefix, func(value interface{}, args ...interf
   `langPrefixURL` in templates, and put the result of `i18n.URLLanguagePrefix`
   in front of the path in Go code.
 - `/admin`, `/api`, `/auth`, `/static`, `/swagger`, `/health`, `/readyz`,
-  `/sitemap.xml`, `/robots.txt`, and `/favicon.ico` have a single address. They
-  take no prefix, and core does not run the filter for them.
+  `/sitemap.xml`, `/robots.txt`, `/llms.txt`, and `/favicon.ico` have a single
+  address. They take no prefix, and core does not run the filter for them.
 - The filter runs on every other request, so do not query the database in it.
 
 If you write your own entry point, give `engine.Handler()` to the HTTP server
@@ -225,12 +225,18 @@ See [Admin Extension Points](../admin/extension-points.md).
 |---|---|---|
 | `updatecheck.response` | `hook.UpdateCheckResponse` | Filter the answer of a plugin that serves update checks, before it is sent. Value: `updatecheck.Response`; args: `updatecheck.Request, *gin.Context`. Lets another plugin add a signed announcement bundle (`Notices`) or lower `TTLSeconds` without the two plugins knowing each other. |
 
-## SEO Hook
+## SEO Hooks
 
 `seo.content.meta` (`hook.SEOContentMeta`) filters a single content page's
 `rewrite.SEOMeta` before rendering. Its arguments are the content row and its
 metadata map. The [SEO Extras plugin](../plugins/seo-extras.md) is the reference
 implementation.
+
+`seo.page.meta` (`hook.SEOPageMeta`) filters the metadata of the home page and
+of content type archives. Its arguments are the `*gin.Context`, which is nil
+outside a request, and the content type name, which is empty for the home page.
+Taxonomy archives have their own filter, `seo.taxonomy.meta`
+(`hook.SEOTaxonomyMeta`).
 
 ## Sitemap Transformers
 

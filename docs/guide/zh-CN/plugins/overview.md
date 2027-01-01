@@ -32,6 +32,7 @@ Core 在 `core/admin/content_tabs.go` 和 `core/hook/constants.go` 集中暴露�
 | `hook.AdminContentSaved` | 内容行保存后的 action hook |
 | `hook.SEOContentMeta` | 内容详情页 `SEOMeta` 渲染前的 filter |
 | `hook.SEOTaxonomyMeta` | taxonomy 归档页 `SEOMeta` 渲染前的 filter |
+| `hook.SEOPageMeta` | 首页和内容类型归档页 `SEOMeta` 渲染前的 filter |
 | `hook.ThemeHeadEnd` | `</head>` 前 HTML 插槽 |
 | `hook.ThemeBodyOpen` | `<body>` 后立即 HTML 插槽 |
 | `hook.ThemeFooterEnd` | `</body>` 前 HTML 插槽 |
