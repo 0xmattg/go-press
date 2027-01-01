@@ -87,6 +87,23 @@ func TestBuiltInThemesExposeStandardFrontendHooks(t *testing.T) {
 	}
 }
 
+// A term page lists items by DetailURL, which has no language prefix. Without
+// langPrefixURL, a visitor of /zh/category/news leaves the Chinese site with
+// the first click.
+func TestBuiltInThemesKeepTheLanguageOnTermPages(t *testing.T) {
+	manifests, err := filepath.Glob(filepath.Join(testRepositoryRoot(t), "themes", "*", "theme.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, manifest := range manifests {
+		for path, source := range readThemeTemplates(t, filepath.Dir(manifest)) {
+			if strings.Contains(source, `href="{{.DetailURL}}"`) {
+				t.Errorf("%s: links {{.DetailURL}} without langPrefixURL", path)
+			}
+		}
+	}
+}
+
 func testRepositoryRoot(t *testing.T) string {
 	t.Helper()
 	_, sourceFile, _, ok := runtime.Caller(0)

@@ -2,13 +2,11 @@ package axisform
 
 import (
 	"errors"
-	"fmt"
 	"html/template"
 	"log"
 	"net/http"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/0xmattg/go-press/core/content"
 	coreI18n "github.com/0xmattg/go-press/core/i18n"
@@ -110,51 +108,6 @@ func (h *Handler) About(c *gin.Context) {
 	h.render(c, "about", data)
 }
 
-// Products renders the products listing page.
-func (h *Handler) Products(c *gin.Context) {
-	data, err := h.pageService.ForRequest(c).GetProductsData()
-	if err != nil {
-		log.Printf("[axis-form] Error getting products data: %v", err)
-		c.String(http.StatusInternalServerError, "Internal server error")
-		return
-	}
-	h.render(c, "products", data)
-}
-
-// Services renders the services listing page.
-func (h *Handler) Services(c *gin.Context) {
-	data, err := h.pageService.ForRequest(c).GetServicesData()
-	if err != nil {
-		log.Printf("[axis-form] Error getting services data: %v", err)
-		c.String(http.StatusInternalServerError, "Internal server error")
-		return
-	}
-	h.render(c, "services", data)
-}
-
-// Showcase renders the project showcase page.
-func (h *Handler) Showcase(c *gin.Context) {
-	data, err := h.pageService.ForRequest(c).GetShowcaseData()
-	if err != nil {
-		log.Printf("[axis-form] Error getting showcase data: %v", err)
-		c.String(http.StatusInternalServerError, "Internal server error")
-		return
-	}
-	h.render(c, "showcase", data)
-}
-
-// Blog renders the blog listing page.
-func (h *Handler) Blog(c *gin.Context) {
-	category := c.Query("category")
-	data, err := h.pageService.ForRequest(c).GetBlogData(category)
-	if err != nil {
-		log.Printf("[axis-form] Error getting blog data: %v", err)
-		c.String(http.StatusInternalServerError, "Internal server error")
-		return
-	}
-	h.render(c, "blog", data)
-}
-
 // Contact renders the contact page.
 func (h *Handler) Contact(c *gin.Context) {
 	data, err := h.pageService.GetContactData()
@@ -203,66 +156,4 @@ func (h *Handler) ContactSubmit(c *gin.Context) {
 	data.Success = true
 	data.Title = "Message Sent"
 	h.render(c, "contact", data)
-}
-
-// ProductDetail renders a single product page.
-func (h *Handler) ProductDetail(c *gin.Context) {
-	slug := c.Param("slug")
-	data, err := h.pageService.ForRequest(c).GetProductDetail(slug)
-	if err != nil || data == nil {
-		c.String(http.StatusNotFound, "Product not found")
-		return
-	}
-	h.render(c, "product-detail", data)
-}
-
-// ServiceDetail renders a single service page.
-func (h *Handler) ServiceDetail(c *gin.Context) {
-	slug := c.Param("slug")
-	data, err := h.pageService.ForRequest(c).GetServiceDetail(slug)
-	if err != nil || data == nil {
-		c.String(http.StatusNotFound, "Service not found")
-		return
-	}
-	h.render(c, "service-detail", data)
-}
-
-// ShowcaseDetail renders a single showcase project page.
-func (h *Handler) ShowcaseDetail(c *gin.Context) {
-	slug := c.Param("slug")
-	data, err := h.pageService.ForRequest(c).GetShowcaseDetail(slug)
-	if err != nil || data == nil {
-		c.String(http.StatusNotFound, "Project not found")
-		return
-	}
-	h.render(c, "showcase-detail", data)
-}
-
-// BlogPost renders a single blog post page.
-func (h *Handler) BlogPost(c *gin.Context) {
-	slug := c.Param("slug")
-	data, err := h.pageService.ForRequest(c).GetPostDetail(slug)
-	if err != nil || data == nil {
-		c.String(http.StatusNotFound, "Post not found")
-		return
-	}
-	h.render(c, "post-detail", data)
-}
-
-// TaxonomyArchive renders the taxonomy archive page (/category/{slug} or /tag/{slug}).
-func (h *Handler) TaxonomyArchive(c *gin.Context, taxonomyType, termSlug string) {
-	data, err := h.pageService.ForRequest(c).GetTaxonomyArchive(taxonomyType, termSlug)
-	if err != nil || data == nil {
-		c.String(http.StatusNotFound, "Not found")
-		return
-	}
-	h.render(c, "taxonomy-archive", data)
-}
-
-// Health returns a simple health check response.
-func (h *Handler) Health(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{
-		"status": "ok",
-		"time":   fmt.Sprintf("%v", time.Now().Format(time.RFC3339)),
-	})
 }

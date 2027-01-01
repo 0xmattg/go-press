@@ -74,6 +74,7 @@ func skipPoweredByPath(path string) bool {
 		path == "/health" ||
 		path == "/sitemap.xml" ||
 		path == "/robots.txt" ||
+		path == "/llms.txt" ||
 		path == "/favicon.ico"
 }
 

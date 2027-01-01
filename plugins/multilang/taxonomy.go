@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -14,7 +15,6 @@ import (
 	"github.com/0xmattg/go-press/core/admin"
 	"github.com/0xmattg/go-press/core/content"
 	"github.com/0xmattg/go-press/core/hook"
-	"github.com/0xmattg/go-press/core/rewrite"
 	"github.com/0xmattg/go-press/core/taxonomy"
 	"github.com/0xmattg/go-press/pkg/dbprefix"
 )
@@ -23,8 +23,6 @@ const (
 	taxonomyModeShared         = "shared"
 	taxonomyModeTranslatedOnly = "translated_only"
 )
-
-var supportedTranslatedTaxonomies = []string{"category", "tag"}
 
 type skipTaxonomyAutoLinkKey struct{}
 
@@ -60,13 +58,26 @@ func (p *Plugin) taxonomyMode(taxonomyType string) string {
 	return taxonomyModeShared
 }
 
-func (p *Plugin) translatedTaxonomyTypes() []string {
+// translatableTaxonomies names the taxonomies an operator can switch to
+// independent translations: all registered ones, including those that themes
+// and plugins add, such as product categories.
+func (p *Plugin) translatableTaxonomies() []string {
 	if p == nil || p.engine == nil || p.engine.Registry == nil {
 		return nil
 	}
+	definitions := p.engine.Registry.AllTaxonomies()
+	types := make([]string, 0, len(definitions))
+	for _, definition := range definitions {
+		types = append(types, definition.Name)
+	}
+	slices.Sort(types)
+	return types
+}
+
+func (p *Plugin) translatedTaxonomyTypes() []string {
 	var types []string
-	for _, taxonomyType := range supportedTranslatedTaxonomies {
-		if p.taxonomyMode(taxonomyType) == taxonomyModeTranslatedOnly && p.engine.Registry.GetTaxonomy(taxonomyType) != nil {
+	for _, taxonomyType := range p.translatableTaxonomies() {
+		if p.taxonomyMode(taxonomyType) == taxonomyModeTranslatedOnly {
 			types = append(types, taxonomyType)
 		}
 	}
@@ -115,6 +126,8 @@ func (p *Plugin) registerTaxonomyHooks() {
 	}
 	p.hookHandles = append(p.hookHandles,
 		p.engine.Hooks.AddFilter(admin.HookTaxonomyListTabs, p.adminTaxonomyListTabs, 10),
+		p.engine.Hooks.AddFilter(hook.SEOContentMeta, p.contentSEOMeta, 10),
+		p.engine.Hooks.AddFilter(hook.SEOPageMeta, p.pageSEOMeta, 10),
 		p.engine.Hooks.AddFilter(hook.SEOTaxonomyMeta, p.taxonomySEOMeta, 10),
 		p.engine.Hooks.AddAction(hook.TaxonomyCreated, func(ctx context.Context, args ...interface{}) {
 			if skipped, _ := ctx.Value(skipTaxonomyAutoLinkKey{}).(bool); skipped || len(args) == 0 {
@@ -184,8 +197,9 @@ func (p *Plugin) taxonomySettingsData(data map[string]interface{}, languages []L
 	if data == nil || p.engine == nil || p.engine.Taxonomy == nil {
 		return
 	}
-	policies := make([]TaxonomyPolicyView, 0, len(supportedTranslatedTaxonomies))
-	for _, taxonomyType := range supportedTranslatedTaxonomies {
+	types := p.translatableTaxonomies()
+	policies := make([]TaxonomyPolicyView, 0, len(types))
+	for _, taxonomyType := range types {
 		label := taxonomyType
 		if definition := p.engine.Registry.GetTaxonomy(taxonomyType); definition != nil {
 			label = definition.LabelPlural
@@ -207,7 +221,7 @@ func (p *Plugin) taxonomySettingsData(data map[string]interface{}, languages []L
 	}
 	seenGroups := make(map[uint]bool)
 	var views []TaxonomyTranslationView
-	for _, taxonomyType := range supportedTranslatedTaxonomies {
+	for _, taxonomyType := range types {
 		if p.taxonomyMode(taxonomyType) != taxonomyModeTranslatedOnly {
 			continue
 		}
@@ -400,12 +414,26 @@ func (p *Plugin) copyTranslatedTaxonomies(tx *gorm.DB, sourceContentID, targetCo
 	return p.engine.TaxonomyCommands.SetContentTaxonomiesTx(p.taxonomyContext(targetLang, true), tx, targetContentID, definition.Taxonomies, ids)
 }
 
-func (p *Plugin) resolveTaxonomyTranslation(path, sourceLang, targetLang string) (string, bool) {
+// translatedTermPath reads a term page's path, such as /product-tag/hepa. It
+// reports false for other pages and for taxonomies that all languages share.
+func (p *Plugin) translatedTermPath(path string) (taxonomyType, slug string, ok bool) {
 	parts := strings.Split(strings.Trim(path, "/"), "/")
-	if len(parts) != 2 || p.taxonomyMode(parts[0]) != taxonomyModeTranslatedOnly || p.engine == nil {
+	if len(parts) != 2 || p.engine == nil || p.engine.Registry == nil {
+		return "", "", false
+	}
+	definition := p.engine.Registry.TaxonomyByURLPrefix(parts[0])
+	if definition == nil || p.taxonomyMode(definition.Name) != taxonomyModeTranslatedOnly {
+		return "", "", false
+	}
+	return definition.Name, parts[1], true
+}
+
+func (p *Plugin) resolveTaxonomyTranslation(path, sourceLang, targetLang string) (string, bool) {
+	taxonomyType, slug, ok := p.translatedTermPath(path)
+	if !ok {
 		return "", false
 	}
-	source, err := p.engine.Taxonomy.FindByTypeAndSlugContext(p.taxonomyContext(sourceLang, false), parts[0], parts[1])
+	source, err := p.engine.Taxonomy.FindByTypeAndSlugContext(p.taxonomyContext(sourceLang, false), taxonomyType, slug)
 	if err != nil {
 		return "", true
 	}
@@ -428,7 +456,7 @@ func (p *Plugin) resolveTaxonomyTranslation(path, sourceLang, targetLang string)
 }
 
 func (p *Plugin) prefixedTaxonomyPath(lang, taxonomyType, slug string) string {
-	path := rewrite.BuildTaxonomyURL(taxonomyType, slug)
+	path := p.engine.Rewrite.BuildTaxonomyURL(taxonomyType, slug)
 	if lang == p.getDefaultLang() {
 		return path
 	}
@@ -449,11 +477,11 @@ func (p *Plugin) redirectLegacyTaxonomyAlias(c *gin.Context, originalPath, lang 
 	if c == nil || c.Request == nil || (c.Request.Method != http.MethodGet && c.Request.Method != http.MethodHead) {
 		return false
 	}
-	parts := strings.Split(strings.Trim(originalPath, "/"), "/")
-	if len(parts) != 2 || p.taxonomyMode(parts[0]) != taxonomyModeTranslatedOnly {
+	taxonomyType, slug, ok := p.translatedTermPath(originalPath)
+	if !ok {
 		return false
 	}
-	if current, err := p.engine.Taxonomy.FindByTypeAndSlugContext(p.taxonomyContext(lang, false), parts[0], parts[1]); err == nil {
+	if current, err := p.engine.Taxonomy.FindByTypeAndSlugContext(p.taxonomyContext(lang, false), taxonomyType, slug); err == nil {
 		if lang == p.getDefaultLang() || hadLanguagePrefix {
 			return false
 		}
@@ -465,7 +493,7 @@ func (p *Plugin) redirectLegacyTaxonomyAlias(c *gin.Context, originalPath, lang 
 		c.Abort()
 		return true
 	}
-	source, err := p.engine.Taxonomy.FindByTypeAndSlugContext(p.taxonomyContext(p.getDefaultLang(), false), parts[0], parts[1])
+	source, err := p.engine.Taxonomy.FindByTypeAndSlugContext(p.taxonomyContext(p.getDefaultLang(), false), taxonomyType, slug)
 	if err != nil {
 		return false
 	}
@@ -488,39 +516,6 @@ func (p *Plugin) redirectLegacyTaxonomyAlias(c *gin.Context, originalPath, lang 
 	c.Redirect(http.StatusMovedPermanently, destination)
 	c.Abort()
 	return true
-}
-
-func (p *Plugin) taxonomySEOMeta(value interface{}, args ...interface{}) interface{} {
-	meta, ok := value.(rewrite.SEOMeta)
-	if !ok || len(args) < 2 || p.engine == nil || p.engine.Sitemap == nil {
-		return value
-	}
-	item, _ := args[1].(*taxonomy.Taxonomy)
-	if item == nil || p.taxonomyMode(item.Taxonomy) != taxonomyModeTranslatedOnly {
-		return meta
-	}
-	link, err := p.repo.GetTaxonomyTranslation(item.ID)
-	if err != nil {
-		return meta
-	}
-	siblings, err := p.repo.GetTaxonomyTranslationsByGroup(link.GroupID)
-	if err != nil {
-		return meta
-	}
-	siteURL := strings.TrimRight(p.engine.Sitemap.SiteURL(), "/")
-	var alternates []rewrite.SEOAlternate
-	for _, sibling := range siblings {
-		target, loadErr := p.engine.Taxonomy.GetTaxonomy(sibling.TaxonomyID)
-		if loadErr != nil {
-			continue
-		}
-		alternates = append(alternates, rewrite.SEOAlternate{HrefLang: sibling.LanguageCode, Href: siteURL + p.prefixedTaxonomyPath(sibling.LanguageCode, target.Taxonomy, target.Term.Slug)})
-		if sibling.LanguageCode == p.getDefaultLang() {
-			alternates = append(alternates, rewrite.SEOAlternate{HrefLang: "x-default", Href: siteURL + p.prefixedTaxonomyPath(sibling.LanguageCode, target.Taxonomy, target.Term.Slug)})
-		}
-	}
-	meta.Alternates = alternates
-	return meta
 }
 
 func (p *Plugin) validateTaxonomyTranslationState() error {

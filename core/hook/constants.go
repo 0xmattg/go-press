@@ -273,9 +273,13 @@ const (
 	// SEOContentMeta filters a SEOMeta value built for a content single page.
 	// Args: (*content.Content, map[string]string contentMeta). Plugins return
 	// a modified SEOMeta (or the unchanged value). Fires for content detail
-	// pages only — home and archive use SEOContentMeta-equivalent overrides
-	// only when a plugin extends them in the future.
+	// pages only; see SEOPageMeta for home and archives.
 	SEOContentMeta = "seo.content.meta"
+
+	// SEOPageMeta filters the SEOMeta value of the home page and of content
+	// type archives. Args: (*gin.Context, string contentType); the content type
+	// is "" for the home page. The context is nil outside a request.
+	SEOPageMeta = "seo.page.meta"
 
 	// SEOTaxonomyMeta filters metadata for one resolved taxonomy archive.
 	// Args: (*gin.Context, *taxonomy.Taxonomy).

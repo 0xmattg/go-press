@@ -473,17 +473,72 @@ func (h *Handler) UserNew(c *gin.Context) {
 	if !h.checkPermission(c, "user", "create") {
 		return
 	}
-	lang := h.svc.AdminLanguage()
-	h.renderUserForm(c, nil, gin.H{"Title": adminT(lang, "user.new")})
+	h.renderUserForm(c, nil, "")
 }
 
-// renderUserForm draws the user form. It asks for a second-factor code
-// when the current user has two-step verification on (making someone a
-// super admin and setting a password need one), and offers to reset the
-// edited user's two-step verification.
-func (h *Handler) renderUserForm(c *gin.Context, item *user.User, data gin.H) {
-	data["Active"] = "users"
-	data["Roles"] = h.svc.GetRoles()
+// userFormValues are the fields the user form shows.
+type userFormValues struct {
+	Username, Email, DisplayName, Role string
+	IsActive                           bool
+}
+
+// userFormFor returns what the form starts with: the stored account, or an
+// empty one with the least powerful role. After a failed submission it keeps
+// what was typed, except the password and the code.
+func userFormFor(c *gin.Context, item *user.User) userFormValues {
+	values := userFormValues{Role: user.RoleSubscriber, IsActive: true}
+	if item != nil {
+		values = userFormValues{Username: item.Username, DisplayName: item.DisplayName, Role: item.Role, IsActive: item.IsActive}
+		if item.Email != nil {
+			values.Email = *item.Email
+		}
+	}
+	if c.Request.Method != http.MethodPost {
+		return values
+	}
+	if item == nil {
+		values.Username = c.PostForm("username")
+	} else {
+		values.IsActive = c.PostForm("is_active") != ""
+	}
+	values.Email, values.DisplayName = c.PostForm("email"), c.PostForm("display_name")
+	if role := c.PostForm("role"); role != "" {
+		values.Role = role
+	}
+	return values
+}
+
+// userSaveError explains a failed save in the admin's language. Database
+// errors go to the log only.
+func userSaveError(lang string, err error) string {
+	switch {
+	case errors.Is(err, user.ErrUsernameTaken):
+		return adminT(lang, "error.username_taken")
+	case errors.Is(err, user.ErrEmailTaken):
+		return adminT(lang, "error.email_taken")
+	}
+	log.Printf("admin users: save: %v", err)
+	return adminT(lang, "error.user_save_failed")
+}
+
+// renderUserForm draws the user form for item, or for a new account when item
+// is nil. It asks for a second-factor code when the current user has two-step
+// verification on (making someone a super admin and setting a password need
+// one), and offers to reset the edited user's two-step verification.
+func (h *Handler) renderUserForm(c *gin.Context, item *user.User, problem string) {
+	title := "user.edit"
+	if item == nil {
+		title = "user.new"
+	}
+	data := gin.H{
+		"Title":  adminT(h.svc.AdminLanguage(), title),
+		"Active": "users",
+		"Roles":  h.svc.GetRoles(),
+		"Form":   userFormFor(c, item),
+	}
+	if problem != "" {
+		data["Error"] = problem
+	}
 	if item != nil {
 		data["Item"] = item
 		if item.ID != adminUserID(c) {
@@ -510,25 +565,25 @@ func (h *Handler) UserCreate(c *gin.Context) {
 	lang := h.svc.AdminLanguage()
 
 	if username == "" || email == "" || password == "" {
-		h.renderUserForm(c, nil, gin.H{"Title": adminT(lang, "user.new"), "Error": adminT(lang, "error.user_required")})
+		h.renderUserForm(c, nil, adminT(lang, "error.user_required"))
 		return
 	}
 	// Before the code check, which uses the code up.
 	if len(password) > user.MaxPasswordBytes {
-		h.renderUserForm(c, nil, gin.H{"Title": adminT(lang, "user.new"), "Error": adminT(lang, "error.password_too_long")})
+		h.renderUserForm(c, nil, adminT(lang, "error.password_too_long"))
 		return
 	}
 	// A new super admin needs a code from an account with two-step
 	// verification on.
 	if role == user.RoleSuperAdmin {
 		if code := h.stepUp(c); code != "" {
-			h.renderUserForm(c, nil, gin.H{"Title": adminT(lang, "user.new"), "Error": adminT(lang, "mfa.error."+code)})
+			h.renderUserForm(c, nil, adminT(lang, "mfa.error."+code))
 			return
 		}
 	}
 
 	if err := h.svc.CreateUser(username, email, password, displayName, role); err != nil {
-		h.renderUserForm(c, nil, gin.H{"Title": adminT(lang, "user.new"), "Error": adminT(lang, "error.create_failed", err.Error())})
+		h.renderUserForm(c, nil, userSaveError(lang, err))
 		return
 	}
 	h.logAction(c, "create", "user", 0, username)
@@ -544,8 +599,7 @@ func (h *Handler) UserEdit(c *gin.Context) {
 		c.Redirect(http.StatusFound, "/admin/users?error="+url.QueryEscape(adminT(h.svc.AdminLanguage(), "error.not_found")))
 		return
 	}
-	lang := h.svc.AdminLanguage()
-	h.renderUserForm(c, item, gin.H{"Title": adminT(lang, "user.edit")})
+	h.renderUserForm(c, item, "")
 }
 
 func (h *Handler) UserUpdate(c *gin.Context) {
@@ -561,7 +615,7 @@ func (h *Handler) UserUpdate(c *gin.Context) {
 	password := c.PostForm("password")
 	// Before the code check, which uses the code up.
 	if len(password) > user.MaxPasswordBytes {
-		h.renderUserForm(c, item, gin.H{"Title": adminT(lang, "user.edit"), "Error": adminT(lang, "error.password_too_long")})
+		h.renderUserForm(c, item, adminT(lang, "error.password_too_long"))
 		return
 	}
 	// Making someone a super admin and setting a password need a code from
@@ -569,7 +623,7 @@ func (h *Handler) UserUpdate(c *gin.Context) {
 	newRole := c.PostForm("role")
 	if (newRole == user.RoleSuperAdmin && item.Role != user.RoleSuperAdmin) || password != "" {
 		if code := h.stepUp(c); code != "" {
-			h.renderUserForm(c, item, gin.H{"Title": adminT(lang, "user.edit"), "Error": adminT(lang, "mfa.error."+code)})
+			h.renderUserForm(c, item, adminT(lang, "mfa.error."+code))
 			return
 		}
 	}
@@ -584,13 +638,13 @@ func (h *Handler) UserUpdate(c *gin.Context) {
 	if password != "" {
 		hash, err := user.HashPassword(password)
 		if err != nil {
-			h.renderUserForm(c, item, gin.H{"Title": adminT(lang, "user.edit"), "Error": adminT(lang, "error.update_failed", err.Error())})
+			h.renderUserForm(c, item, userSaveError(lang, err))
 			return
 		}
 		item.PasswordHash = hash
 	}
-	if err := h.svc.userRepo.Update(item); err != nil {
-		h.renderUserForm(c, item, gin.H{"Title": adminT(lang, "user.edit"), "Error": adminT(lang, "error.update_failed", err.Error())})
+	if err := h.svc.userRepo.UpdateAccount(item); err != nil {
+		h.renderUserForm(c, item, userSaveError(lang, err))
 		return
 	}
 	h.logAction(c, "update", "user", item.ID, item.Username)

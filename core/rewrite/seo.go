@@ -10,8 +10,11 @@ import (
 	"mime"
 	"path"
 	"strings"
+	"time"
+	"unicode/utf8"
 
 	"github.com/0xmattg/go-press/core/content"
+	"github.com/0xmattg/go-press/pkg/textutil"
 )
 
 // SEOMeta is the page-level SEO contract passed from core/theme to templates.
@@ -83,7 +86,7 @@ func (b *SEOBuilder) ForContent(c *content.Content, typeDef *content.ContentType
 	}
 
 	if c.Excerpt != "" {
-		meta.Description = truncate(c.Excerpt, 160)
+		meta.Description = MetaDescription(c.Excerpt)
 		meta.OGDescription = meta.Description
 	}
 
@@ -236,14 +239,14 @@ func (b *SEOBuilder) buildArticleJSONLD(c *content.Content, url string) string {
 		"@type":        "Article",
 		"headline":     c.Title,
 		"url":          url,
-		"dateCreated":  c.CreatedAt.Format("2006-01-02T15:04:05Z"),
-		"dateModified": c.UpdatedAt.Format("2006-01-02T15:04:05Z"),
+		"dateCreated":  schemaTime(c.CreatedAt),
+		"dateModified": schemaTime(c.UpdatedAt),
 	}
 	if c.PublishedAt != nil {
-		ld["datePublished"] = c.PublishedAt.Format("2006-01-02T15:04:05Z")
+		ld["datePublished"] = schemaTime(*c.PublishedAt)
 	}
 	if c.Excerpt != "" {
-		ld["description"] = truncate(c.Excerpt, 300)
+		ld["description"] = shorten(c.Excerpt, 300)
 	}
 	if c.ImageURL != "" {
 		ld["image"] = b.absoluteURL(c.ImageURL)
@@ -270,12 +273,21 @@ func (b *SEOBuilder) absoluteURL(path string) string {
 	return b.siteURL + "/" + strings.TrimPrefix(path, "/")
 }
 
-func truncate(s string, maxLen int) string {
-	if len(s) <= maxLen {
+// MetaDescription shortens text to the length search engines show. The result
+// has at most 160 characters.
+func MetaDescription(text string) string {
+	return shorten(strings.Join(strings.Fields(text), " "), 160)
+}
+
+func shorten(s string, max int) string {
+	if utf8.RuneCountInString(s) <= max {
 		return s
 	}
-	return s[:maxLen-3] + "..."
+	return textutil.Truncate(s, max-3, "...")
 }
+
+// schemaTime formats a time for structured data, in UTC.
+func schemaTime(t time.Time) string { return t.UTC().Format(time.RFC3339) }
 
 func escAttr(s string) string {
 	s = strings.ReplaceAll(s, "&", "&amp;")

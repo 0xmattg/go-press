@@ -4,7 +4,7 @@ The GoPress admin is a built-in CMS interface for managing content, media, menus
 
 ## Main Areas
 
-- **Dashboard** — overview metrics and recent operation logs.
+- **Dashboard** — overview metrics, and recent operation logs for roles that may read user accounts.
 - **Content** — core posts and theme-defined content types.
 - **Taxonomy** — categories and tags.
 - **System** — menus, themes, plugins, cache, redirects, media library, mail settings, system settings, and users.

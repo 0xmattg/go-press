@@ -250,7 +250,9 @@ archive
 <a href="{{taxonomyURL "category" .Slug}}">{{.Name}}</a>
 ```
 
-`archiveURL`、`contentURL` 和 `taxonomyURL` 会读取 Rewrite 注册表；后续把 `rewrite_slug = "products"` 改成 `catalog` 时，模板不需要跟着硬改。
+`archiveURL`、`contentURL` 和 `taxonomyURL` 会读取 Rewrite 注册表；后续把 `rewrite_slug = "products"` 改成 `catalog` 时，模板不需要跟着硬改。分类法的地址可以和名称不同：`taxonomyURL "product_cat" .Slug` 得到 `/product-category/{term}`，不要自己把分类法名称拼进链接。
+
+taxonomy 归档模板可以用 `TermName` 取 term 名称，用 `TermDescription` 取描述，没写描述时为空。主题服务要自己查 term 时，调用 `taxonomy.Repository.FindByTypeAndSlug`，因为分类和标签可以使用相同的 Slug。
 
 动态归档页也会识别该内容类型声明过的 taxonomy query 参数。例如 `post` 声明了 `taxonomies = ["category", "tag"]` 时，`/blog?category=industry-news` 和 `/blog?tag=cleanroom` 会应用对应过滤；未挂载到该内容类型的 taxonomy query 会被忽略。
 

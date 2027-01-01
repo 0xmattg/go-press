@@ -4,6 +4,7 @@
 package admin
 
 import (
+	"context"
 	"database/sql"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +12,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/0xmattg/go-press/core/audit"
+	"github.com/0xmattg/go-press/core/content"
 	"github.com/0xmattg/go-press/core/user"
 	"github.com/0xmattg/go-press/pkg/dbprefix"
 
@@ -224,5 +227,87 @@ func TestUserCreateRejectsATooLongPassword(t *testing.T) {
 	form.Set("password", strings.Repeat("a", 72))
 	if rec := f.do(mfaRequest{method: http.MethodPost, path: "/admin/users/new", token: session, form: form}); rec.Code != http.StatusFound || !strings.Contains(rec.Header().Get("Location"), "success=") {
 		t.Fatalf("72 bytes: status = %d location = %q, want success", rec.Code, rec.Header().Get("Location"))
+	}
+}
+
+// A refused account says which field to change and keeps what was typed,
+// except the password.
+func TestUserCreateExplainsATakenNameOrEmail(t *testing.T) {
+	f := newMFAFixture(t)
+	secret, _, session := f.enroll(1)
+	existing, err := f.h.svc.userRepo.FindByID(3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	address := "ed@example.test"
+	existing.Email = &address
+	if err := f.h.svc.userRepo.Update(existing); err != nil {
+		t.Fatal(err)
+	}
+	create := func(username, email string) *httptest.ResponseRecorder {
+		return f.do(mfaRequest{method: http.MethodPost, path: "/admin/users/new", token: session, form: url.Values{
+			"username": {username}, "email": {email}, "display_name": {"Typed Name"},
+			"role": {user.RoleAuthor}, "password": {"a-long-enough-password"}, OTPField: {f.code(secret)},
+		}})
+	}
+	for _, tc := range []struct{ username, email, want string }{
+		{existing.Username, "free@example.test", "This username is already in use"},
+		{"free-name", *existing.Email, "This email address already belongs to another account"},
+	} {
+		rec := create(tc.username, tc.email)
+		body := rec.Body.String()
+		if rec.Code != http.StatusOK || !strings.Contains(body, tc.want) {
+			t.Fatalf("%s: status = %d, want the form with %q", tc.username, rec.Code, tc.want)
+		}
+		for _, kept := range []string{`value="` + tc.username + `"`, `value="` + tc.email + `"`, `value="Typed Name"`, `value="` + user.RoleAuthor + `" selected`} {
+			if !strings.Contains(body, kept) {
+				t.Errorf("%s: the form lost %s", tc.username, kept)
+			}
+		}
+		for _, leaked := range []string{"a-long-enough-password", "UNIQUE", "constraint", "SQLSTATE"} {
+			if strings.Contains(body, leaked) {
+				t.Errorf("%s: the page shows %q", tc.username, leaked)
+			}
+		}
+	}
+
+	// A deleted account frees its name and email.
+	name, email := existing.Username, *existing.Email
+	if err := f.h.svc.userRepo.Delete(existing.ID); err != nil {
+		t.Fatal(err)
+	}
+	if rec := create(name, email); rec.Code != http.StatusFound || !strings.Contains(rec.Header().Get("Location"), "success=") {
+		t.Fatalf("name of a deleted account: status = %d location = %q", rec.Code, rec.Header().Get("Location"))
+	}
+	if created, err := f.h.svc.userRepo.FindByUsername(name); err != nil || created.ID == existing.ID {
+		t.Fatalf("created account = %+v, %v", created, err)
+	}
+}
+
+// The activity list names accounts and their IP addresses. Every signed-in
+// member can open the dashboard, but only those who may see the user list see
+// the activity.
+func TestDashboardShowsActivityOnlyToRolesThatSeeUsers(t *testing.T) {
+	f := newMFAFixture(t)
+	f.h.svc.registry = content.NewRegistry()
+	if err := f.log.Record(context.Background(), &audit.Event{Username: "ann", Action: "login", Resource: "user", IPAddress: "203.0.113.7"}); err != nil {
+		t.Fatal(err)
+	}
+	for role, want := range map[string]bool{
+		user.RoleSuperAdmin: true, user.RoleEditor: f.h.svc.rbac.Can(user.RoleEditor, "user", "read"),
+		user.RoleAuthor: false, user.RoleContributor: false, user.RoleSubscriber: false,
+	} {
+		recorder := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(recorder)
+		c.Request = httptest.NewRequest(http.MethodGet, "/admin", nil)
+		c.Set("admin_role", role)
+		f.h.Dashboard(c)
+		body := recorder.Body.String()
+		if recorder.Code != http.StatusOK || !strings.Contains(body, "stat") {
+			t.Fatalf("%s: status = %d, no dashboard", role, recorder.Code)
+		}
+		if got := strings.Contains(body, "203.0.113.7"); got != want {
+			t.Errorf("%s: activity shown = %v, want %v", role, got, want)
+		}
 	}
 }

@@ -52,7 +52,8 @@ func (r *Repository) CreateTerm(t *Term) error {
 	return r.db.Create(t).Error
 }
 
-// GetTermBySlug finds a term by its slug.
+// GetTermBySlug finds a term by its slug in any taxonomy. Use FindByTypeAndSlug
+// for a term page: two taxonomies may use the same slug.
 func (r *Repository) GetTermBySlug(slug string) (*Term, error) {
 	return r.GetTermBySlugContext(nil, slug)
 }
@@ -96,6 +97,12 @@ func (r *Repository) GetTaxonomyContext(ctx context.Context, id uint) (*Taxonomy
 	err := ScopedDBContext(ctx, r.db.WithContext(ctx).Model(&Taxonomy{})).
 		Preload("Term").Where(Taxonomy{}.TableName()+".id = ?", id).First(&tax).Error
 	return &tax, err
+}
+
+// FindByTypeAndSlug finds a term of one taxonomy by its slug. Terms of other
+// taxonomies may have the same slug.
+func (r *Repository) FindByTypeAndSlug(taxonomyType, slug string) (*Taxonomy, error) {
+	return r.FindByTypeAndSlugContext(nil, taxonomyType, slug)
 }
 
 // FindByTypeAndSlugContext resolves a taxonomy archive identity inside the

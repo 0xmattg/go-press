@@ -219,7 +219,7 @@ lock_developer_mode = true
 sites/
 ├── localhost/
 │   ├── config.toml
-│   └── public/              # 站点级生成物，如 sitemap.xml
+│   └── public/              # 站点级公开文件：sitemap.xml、robots.txt、llms.txt
 ├── staging.gopress.xyz/config.toml
 └── prod.gopress.xyz/config.toml
 ```
@@ -230,4 +230,4 @@ sites/
 
 每个站点只运行一个 GoPress 进程。主题包的安装和选项、菜单等其他运行中的改动一样，目前不会在多个进程之间同步。
 
-后台生成的 `sitemap.xml` 会写入当前站点目录下的 `public/`，例如 `sites/prod.gopress.xyz/public/sitemap.xml`。后续 `robots.txt`、`llms.txt` 等站点级公开生成物也应放在同一目录，避免多个站点共享应用根目录时互相覆盖。
+后台生成的 `sitemap.xml` 会写入当前站点目录下的 `public/`，例如 `sites/prod.gopress.xyz/public/sitemap.xml`。自己的 `robots.txt` 和 `llms.txt` 也放在这个目录，会原样输出；多个站点共享应用根目录时不会互相覆盖。

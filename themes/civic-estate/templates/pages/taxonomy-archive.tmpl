@@ -7,7 +7,7 @@
 
 <section class="ce-card-grid">
     {{range .Items}}
-    <a class="ce-archive-card" href="{{.DetailURL}}">
+    <a class="ce-archive-card" href="{{langPrefixURL $.Ctx .DetailURL}}">
         <div class="ce-card-media">{{if .ImageURL}}{{responsiveImage .ImageURL .Title "" "(max-width: 768px) 100vw, 33vw" "lazy"}}{{end}}</div>
         <span>{{.TypeLabel}}</span>
         <h2>{{.Title}}</h2>

@@ -85,7 +85,7 @@ type transformerEntry struct {
 // SitemapGenerator produces XML sitemap entries from the active registry.
 //
 // It emits the homepage, content type archives, published single content rows,
-// and taxonomy term archives. Plugins can register transformers to add hreflang
+// and the archives of taxonomy terms in use. Plugins can register transformers to add hreflang
 // alternates or additional derived URLs while keeping core generation stable.
 type SitemapGenerator struct {
 	siteURL      string
@@ -217,8 +217,12 @@ func (sg *SitemapGenerator) Generate() []SitemapURL {
 		},
 	})
 
-	// For each content type with archives
+	// Archives and single items of every type visitors can open. Other types,
+	// such as contact_message, hold rows that must not be listed.
 	for _, typeDef := range sg.registry.AllTypes() {
+		if !typeDef.HasPublicRoute() {
+			continue
+		}
 		if typeDef.HasArchive {
 			archiveURL := sg.rewrite.BuildArchiveURL(typeDef.Name)
 			sg.applyTransformers(&urls, SitemapEntry{
@@ -258,7 +262,8 @@ func (sg *SitemapGenerator) Generate() []SitemapURL {
 		}
 	}
 
-	// Taxonomy term archives (/category/xxx, /tag/xxx)
+	// Taxonomy term archives (/category/xxx, /tag/xxx), except those with
+	// nothing published in them.
 	if sg.taxRepo != nil {
 		for _, taxDef := range sg.registry.AllTaxonomies() {
 			items, err := sg.taxRepo.ListByTaxonomy(taxDef.Name)
@@ -266,7 +271,10 @@ func (sg *SitemapGenerator) Generate() []SitemapURL {
 				continue
 			}
 			for _, tax := range items {
-				termURL := "/" + taxDef.Name + "/" + tax.Term.Slug
+				if tax.Count == 0 {
+					continue
+				}
+				termURL := sg.rewrite.BuildTaxonomyURL(taxDef.Name, tax.Term.Slug)
 				sg.applyTransformers(&urls, SitemapEntry{
 					TaxonomyType: taxDef.Name,
 					TaxonomyID:   tax.ID,

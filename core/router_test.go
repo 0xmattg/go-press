@@ -7,6 +7,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
@@ -155,5 +156,65 @@ func TestRouterRebuildPublishesTheLanguageAwareHandler(t *testing.T) {
 	published.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/zh/cart", nil))
 	if w.Code != http.StatusOK {
 		t.Errorf("status %d after a rebuild, want 200", w.Code)
+	}
+}
+
+func TestFormerTermPagesMoveToTheURLPrefix(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	var asked []string
+	e := languageRoutesEngine(t, &asked)
+	e.Registry.RegisterTaxonomy(content.TaxonomyDef{Name: "item_cat", RewriteSlug: "item-category"})
+	e.Registry.RegisterTaxonomy(content.TaxonomyDef{Name: "category"})
+	e.Rewrite = rewrite.NewEngine(e.Registry)
+	h := e.Handler()
+	for _, tc := range []struct{ method, path, to string }{
+		{http.MethodGet, "/item_cat/hepa", "/item-category/hepa"},
+		{http.MethodHead, "/item_cat/hepa", "/item-category/hepa"},
+		{http.MethodGet, "/zh/item_cat/hepa?page=2&q=a%20b", "/zh/item-category/hepa?page=2&q=a%20b"},
+		{http.MethodGet, "/item_cat/%E8%BF%87%E6%BB%A4", "/item-category/%E8%BF%87%E6%BB%A4"},
+		{http.MethodPost, "/item_cat/hepa", ""},
+		{http.MethodGet, "/item-category/hepa", ""},
+		{http.MethodGet, "/category/hepa", ""},
+	} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(tc.method, tc.path, nil))
+		if got := w.Header().Get("Location"); got != tc.to {
+			t.Errorf("%s %s: redirected to %q, want %q", tc.method, tc.path, got, tc.to)
+		}
+		if tc.to != "" && w.Code != http.StatusMovedPermanently {
+			t.Errorf("%s %s: status %d, want 301", tc.method, tc.path, w.Code)
+		}
+	}
+}
+
+func TestSiteTextFilesReplaceTheDefaults(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	var asked []string
+	e := languageRoutesEngine(t, &asked)
+	e.SiteDir = t.TempDir()
+	e.Config.Site.URL = "https://example.test"
+	h := e.Handler()
+	get := func(path string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+		return w
+	}
+	if w := get("/robots.txt"); w.Code != 200 || !strings.Contains(w.Body.String(), "Sitemap: https://example.test/sitemap.xml") {
+		t.Errorf("default robots.txt: %d %q", w.Code, w.Body.String())
+	}
+	if w := get("/llms.txt"); w.Code == 200 || !strings.Contains(w.Body.String(), noTheme) {
+		t.Errorf("llms.txt without a file: %d %q, want the theme's answer", w.Code, w.Body.String())
+	}
+	if err := os.MkdirAll(e.SitePublicPath(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, text := range map[string]string{"robots.txt": "User-agent: *\nDisallow: /private\n", "llms.txt": "# 示例站\n"} {
+		if err := os.WriteFile(e.SitePublicPath(name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		w := get("/" + name)
+		if w.Code != 200 || w.Body.String() != text || w.Header().Get("Content-Type") != "text/plain; charset=utf-8" {
+			t.Errorf("%s: %d %q %q", name, w.Code, w.Header().Get("Content-Type"), w.Body.String())
+		}
 	}
 }

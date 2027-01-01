@@ -93,7 +93,7 @@ go-press/
 ├── sites/                      # 站点配置（Web 安装器自动生成）
 │   └── localhost/              #   本地开发站点
 │       ├── config.toml         #     站点配置文件
-│       └── public/             #     站点级公开生成物（sitemap.xml、robots.txt、llms.txt 等）
+│       └── public/             #     站点级公开文件（sitemap.xml、robots.txt、llms.txt）
 │
 ├── pkg/                        # ========== 基础设施 ==========
 │   ├── dbprefix/               #   表前缀工具（Set/Get/Table/PluginTable/ThemeTable）
@@ -145,6 +145,6 @@ core Hook、Settings Provider、受保护路由、中间件、表注册和前台
 ## 运行站点
 
 `sites/{host}/config.toml` 由安装器生成或由运维维护；
-`sites/{host}/public/` 保存 `sitemap.xml` 等站点级公开生成物。
+`sites/{host}/public/` 保存生成的 `sitemap.xml`，以及自己放入的 `robots.txt` 和 `llms.txt`。
 `uploads/YYYY/MM/` 保存原图与响应式变体。配置、凭据、上传文件和生成物属于
 运行时数据，默认不应提交到公开源码仓库。

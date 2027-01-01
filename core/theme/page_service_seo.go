@@ -54,6 +54,7 @@ func (s *SEOPageService) BuildHomeSEO() rewrite.SEOMeta {
 	}
 	seo := s.SEOBuilder.ForHome(s.Options.Get("site_description"))
 	s.applySEOOverrides(&seo)
+	ApplyPageSEO(s.Hooks, s.ReqCtx, &seo, "")
 	return seo
 }
 
@@ -68,6 +69,7 @@ func (s *SEOPageService) BuildArchiveSEO(typeName string) rewrite.SEOMeta {
 	}
 	seo := s.SEOBuilder.ForArchiveTitle(typeDef, LocalizedArchiveTitle(s.ReqCtx, s.I18n, typeDef))
 	s.applySEOOverrides(&seo)
+	ApplyPageSEO(s.Hooks, s.ReqCtx, &seo, typeDef.Name)
 	return seo
 }
 

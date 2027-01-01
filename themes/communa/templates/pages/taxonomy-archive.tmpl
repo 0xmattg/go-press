@@ -16,14 +16,14 @@
         <div class="cmn-content-grid">
             {{range .Items}}
             <article class="cmn-content-card">
-                <a class="cmn-content-card-image" href="{{.DetailURL}}">
+                <a class="cmn-content-card-image" href="{{langPrefixURL $.Ctx .DetailURL}}">
                     {{if .ImageURL}}{{responsiveImage .ImageURL .Title "" "(max-width: 768px) 100vw, 33vw" "lazy"}}{{else}}<span class="cmn-content-card-ph">{{initials .Title}}</span>{{end}}
                     <span class="cmn-badge cmn-badge-type cmn-badge-{{.ContentType}}">{{.TypeLabel}}</span>
                 </a>
                 <div class="cmn-content-card-body">
-                    <h3 class="cmn-content-card-title"><a href="{{.DetailURL}}">{{.Title}}</a></h3>
+                    <h3 class="cmn-content-card-title"><a href="{{langPrefixURL $.Ctx .DetailURL}}">{{.Title}}</a></h3>
                     {{if .Excerpt}}<p class="cmn-content-card-excerpt">{{.Excerpt}}</p>{{end}}
-                    <a class="cmn-content-card-link" href="{{.DetailURL}}">{{T $.Ctx "btn_view_details"}} <span aria-hidden="true">→</span></a>
+                    <a class="cmn-content-card-link" href="{{langPrefixURL $.Ctx .DetailURL}}">{{T $.Ctx "btn_view_details"}} <span aria-hidden="true">→</span></a>
                 </div>
             </article>
             {{end}}

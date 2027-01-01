@@ -18,6 +18,7 @@
 
 {{renderHook "admin.dashboard.widgets" .}}
 
+{{if .ShowActivity}}
 <div class="card">
     <div class="card-header">
         <h3>{{T . "dashboard.recent_activity"}}</h3>
@@ -49,4 +50,5 @@
         </tbody>
     </table>
 </div>
+{{end}}
 {{end}}

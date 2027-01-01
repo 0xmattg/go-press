@@ -307,3 +307,4 @@ func (p *MyPlugin) Stop(ctx context.Context) error {
 | `admin.content.saved` | action | 内容保存后副作用 |
 | `admin.dashboard.widgets` | filter | Dashboard 统计组件插槽，value 为 `template.HTML` |
 | `seo.content.meta` | filter | 单页内容 SEOMeta 渲染前 |
+| `seo.page.meta` | filter | 首页和内容类型归档页 SEOMeta 渲染前 |

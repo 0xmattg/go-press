@@ -40,6 +40,32 @@ Theme templates should use registry-aware helpers for internal content links:
 {{taxonomyURL "category" .Slug}}
 ```
 
+### Public Pages of a Type
+
+A content type has public pages when it has an archive (`has_archive = true`) or
+lives at the site root (`rootless`). Any other type is internal: its items
+cannot be opened by address, and the sitemap leaves them out. Contact messages
+and entries that a plugin only stores are examples.
+
+### Taxonomy URL Prefix
+
+Term pages are `/{prefix}/{term}`. The prefix is the taxonomy's name unless the
+plugin that registers it sets `RewriteSlug`:
+
+```go
+registry.RegisterTaxonomy(content.TaxonomyDef{
+    Name:        "product_cat",
+    RewriteSlug: "product-category", // /product-category/{term}
+})
+```
+
+The name stays the identity in the database, queries, templates, and
+permissions; only the address changes. Requests for the address under the old
+name are redirected to the new one with a `301`, keeping the language and the
+query string. To turn an address into a taxonomy, call
+`Registry.TaxonomyByURLPrefix`, not `GetTaxonomy`; to build one, call
+`Engine.BuildTaxonomyURL` or the `taxonomyURL` template helper.
+
 `archiveURL` returns the current archive URL for a content type. `contentURL` uses an item's existing `URL` field when present, otherwise combines the item's `Type`/`Slug` with the rewrite registry and falls back to the supplied type. `taxonomyURL` builds the canonical term archive path used by internal links and sitemap entries.
 
 ## SEO Builder
@@ -68,9 +94,12 @@ For normal internal paths, templates should use
 keeps links in the current non-default language instead of dropping visitors
 back to the default language.
 
+A term's description, when it has one, becomes the meta description of its
+archive. Automatic descriptions are cut at 160 characters, never inside one.
+
 ## Plugin Overrides
 
-The `seo.content.meta` filter allows plugins to modify SEO output after core builds the default metadata. The built-in `seo-extras` plugin uses this to provide per-content SEO title, description, Open Graph image, and robots overrides.
+The `seo.content.meta` filter allows plugins to modify the SEO output of a single content page after core builds the default metadata. `seo.taxonomy.meta` does the same for taxonomy archives, and `seo.page.meta` for the home page and the archives of content types. The built-in `seo-extras` plugin uses this to provide per-content SEO title, description, Open Graph image, and robots overrides.
 
 ## Sitemap and Redirects
 
@@ -81,4 +110,10 @@ entries and derived localized URLs. A multilingual extension uses that generic
 contract to publish hreflang translation groups without requiring changes in
 core or themes.
 
-`/sitemap.xml` is served dynamically by the active site process and supports both `GET` and `HEAD`. The admin "Generate Sitemap" action writes a static copy to the active site's `public/` directory, for example `sites/example.com/public/sitemap.xml`, so multiple sites can share one application root without overwriting each other's generated files. Future site-scoped public artifacts such as `robots.txt` or `llms.txt` should use the same directory.
+`/sitemap.xml` is served dynamically by the active site process and supports both `GET` and `HEAD`. The admin "Generate Sitemap" action writes a static copy to the active site's `public/` directory, for example `sites/example.com/public/sitemap.xml`, so multiple sites can share one application root without overwriting each other's generated files.
+
+## robots.txt and llms.txt
+
+Put your own `robots.txt` or `llms.txt` in the active site's `public/` directory
+and it is served as it is, without a restart. Without a file, `/robots.txt`
+allows everything and names the sitemap, and `/llms.txt` does not exist.

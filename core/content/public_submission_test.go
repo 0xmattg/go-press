@@ -253,3 +253,34 @@ func TestPublicSubmissionRateLimitCannotBeBypassedWithRapidRequests(t *testing.T
 		t.Fatalf("rate limit error = %v, want rate limited", err)
 	}
 }
+
+// Cached pages show members' posts, so every accepted change is announced and
+// a refused one is not.
+func TestPublicSubmissionAnnouncesChanges(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	service, _, users := publicSubmissionTestRuntime(t)
+	account, err := users.FindByID(1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	changes := 0
+	service.SetChangeObserver(func() { changes++ })
+	c := publicSubmissionContext(account)
+	item, err := service.CreateOwn(c, PublicSubmissionInput{ContentType: "question", UserID: account.ID, Title: "First", Content: "<p>Body</p>"})
+	if err != nil || changes != 1 {
+		t.Fatalf("create: err = %v, changes = %d", err, changes)
+	}
+	if _, err := service.UpdateOwn(c, item.ID, PublicSubmissionInput{ContentType: "question", UserID: account.ID, Title: "Second", Content: "<p>Body</p>"}); err != nil || changes != 2 {
+		t.Fatalf("update: err = %v, changes = %d", err, changes)
+	}
+	other, err := users.FindByID(2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := service.TrashOwn(publicSubmissionContext(other), "question", other.ID, item.ID); err == nil || changes != 2 {
+		t.Fatalf("another member's delete: err = %v, changes = %d", err, changes)
+	}
+	if err := service.TrashOwn(c, "question", account.ID, item.ID); err != nil || changes != 3 {
+		t.Fatalf("delete: err = %v, changes = %d", err, changes)
+	}
+}

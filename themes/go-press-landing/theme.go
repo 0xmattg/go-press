@@ -3,7 +3,6 @@ package gopresslanding
 import (
 	"html/template"
 	"path/filepath"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -38,7 +37,7 @@ func New(engine *core.Engine, themeDir string) *LandingTheme {
 		handler: handler,
 	}
 
-	t.InitBase(engine, themeDir, themeTOML, DefaultFuncMap(engine.SiteLocation()))
+	t.InitBase(engine, themeDir, themeTOML, DefaultFuncMap())
 	t.handler.loadTemplates(t.TemplateFuncs())
 
 	// Single-page: only the root route
@@ -53,7 +52,7 @@ func NewWithDB(db *gorm.DB, themeDir string) *LandingTheme {
 	svc := NewPageServiceDB(db)
 	handler := NewHandler(svc, themeDir, nil)
 	t := &LandingTheme{handler: handler}
-	t.InitBase(nil, themeDir, themeTOML, DefaultFuncMap(time.UTC))
+	t.InitBase(nil, themeDir, themeTOML, DefaultFuncMap())
 	t.handler.loadTemplates(t.TemplateFuncs())
 	t.AddRoute("GET", "/", t.handler.Home)
 	return t

@@ -3,7 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{if .Title}}{{.Title}} · {{end}}{{settingOr .Ctx .Settings "site_name" "Starter Shop"}}</title>
+  {{/* A search title set by the editor is used as it is; any other title gets the site name. */}}
+  {{$title := pageTitleFor . .Title}}{{if eq $title .Title}}{{$site := settingOr .Ctx .Settings "site_name" "Starter Shop"}}{{if $title}}{{$title = printf "%s · %s" $title $site}}{{else}}{{$title = $site}}{{end}}{{end}}
+  <title>{{$title}}</title>
   {{with seoHeadFor .}}{{.}}{{else}}
   <meta name="description" content="{{settingOr .Ctx .Settings "site_description" "A focused storefront powered by GoPress Commerce."}}">
   {{faviconLinks (settingOr .Ctx .Settings "site_icon" "")}}

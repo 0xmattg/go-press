@@ -2722,6 +2722,7 @@ h1,h2,h3,h4,h5 { line-height:1.25; color: var(--primary); font-weight:700; }
     grid-column: 1;
     grid-row: 1;
     min-width: 0;
+    overflow-wrap: anywhere;
 }
 .post-share {
     position: sticky;
@@ -2954,13 +2955,15 @@ h1,h2,h3,h4,h5 { line-height:1.25; color: var(--primary); font-weight:700; }
 }
 .post-meta-banner {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    justify-content: center;
     gap: 16px;
     margin-top: 12px;
     color: rgba(255,255,255,.8);
     font-size: 0.9rem;
 }
-.post-tags-inline { display: flex; gap: 8px; }
+.post-tags-inline { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .tag-badge {
     display: inline-block;
     padding: 3px 12px;

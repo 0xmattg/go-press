@@ -46,8 +46,9 @@ than assuming product, service, or showcase routes.
 
 ## Category and Tag Translation Policy
 
-The first taxonomy-translation version supports the core `category` and
-`tag` taxonomies. Each type has an independent policy:
+Every registered taxonomy can be translated: the core `category` and `tag`,
+and those a plugin or theme registers, such as product categories. Each type
+has its own policy, and one without a policy stays shared:
 
 | Mode | Behavior | Compatibility |
 |---|---|---|
@@ -89,9 +90,9 @@ are often easier to type and share internationally; localized slugs can be more
 natural for readers. Choose one convention per site, keep it stable, and use a
 redirect if a published slug changes.
 
-Slug uniqueness is enforced inside the active taxonomy scope. Two language
-variants may therefore use the same slug, while duplicates within one language
-are rejected.
+Slug uniqueness is enforced per taxonomy inside the active scope. Two language
+variants may therefore use the same slug, and so may a category and a tag, while
+duplicates within one taxonomy and language are rejected.
 
 ## Admin Workflow for Taxonomies
 
@@ -174,8 +175,11 @@ Translation groups drive alternates rather than guessed paths:
 - `x-default` points to the default-language canonical URL.
 - Shared-taxonomy sitemap entries reuse the same term slug with language
   prefixes.
-- A missing translation is not emitted as an alternate.
-- The sitemap transformer applies the same rules to generated entries.
+- A missing translation is not emitted as an alternate. An archive counts as
+  translated when the language has published items of that type.
+- The sitemap lists every page once, at the address of its own language.
+- The `<head>` of the home page, archives, content pages, and translated term
+  pages carries the same `hreflang` links as the sitemap.
 
 ## Translation Management
 

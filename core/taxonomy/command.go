@@ -313,31 +313,20 @@ func (s *CommandService) validateParent(ctx context.Context, tx *gorm.DB, taxono
 	return nil
 }
 
+// ensureSlugAvailable refuses a slug that another term of the same taxonomy
+// uses. Terms of different taxonomies may share one, because their pages have
+// different addresses: /category/hepa and /product-category/hepa.
 func (s *CommandService) ensureSlugAvailable(ctx context.Context, tx *gorm.DB, taxonomyType, slug string, excludeID uint, storedSlug string) error {
-	// Preserve the legacy global uniqueness rule when no extension scope is
-	// active. An unchanged slug remains editable after translated rows with the
-	// same slug have been added through scoped requests.
-	if len(Scopes(ctx)) == 0 {
-		if excludeID > 0 && slug == storedSlug {
-			return nil
-		}
-		var count int64
-		q := tx.Model(&Term{}).Where("slug = ?", slug)
-		if excludeID > 0 {
-			q = q.Where("id NOT IN (?)", tx.Model(&Taxonomy{}).Select("term_id").Where("id = ?", excludeID))
-		}
-		if err := q.Count(&count).Error; err != nil {
-			return err
-		}
-		if count > 0 {
-			return ErrTaxonomySlugConflict
-		}
+	// Without an extension scope, rows of every language are visible. An
+	// unchanged slug stays editable then, although scoped requests may have
+	// added translations with the same slug.
+	if len(Scopes(ctx)) == 0 && excludeID > 0 && slug == storedSlug {
 		return nil
 	}
-
 	var count int64
 	q := ScopedDBContext(ctx, tx.Model(&Taxonomy{})).
 		Joins("JOIN "+Term{}.TableName()+" scoped_terms ON scoped_terms.id = "+Taxonomy{}.TableName()+".term_id").
+		Where(Taxonomy{}.TableName()+".taxonomy = ?", taxonomyType).
 		Where("scoped_terms.slug = ?", slug)
 	if excludeID > 0 {
 		q = q.Where(Taxonomy{}.TableName()+".id <> ?", excludeID)

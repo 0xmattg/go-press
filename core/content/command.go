@@ -72,7 +72,7 @@ type MutationObserver func(context.Context, Mutation)
 var reservedRootlessSlugs = map[string]struct{}{
 	"admin": {}, "api": {}, "static": {}, "uploads": {},
 	"auth": {}, "swagger": {}, "health": {},
-	"sitemap.xml": {}, "robots.txt": {}, "favicon.ico": {},
+	"sitemap.xml": {}, "robots.txt": {}, "llms.txt": {}, "favicon.ico": {},
 }
 
 // RelatedDeleteFunc removes rows owned by another core subsystem during a
@@ -126,7 +126,7 @@ func IsReservedRootlessSlug(registry *Registry, slug string) bool {
 		}
 	}
 	for _, definition := range registry.AllTaxonomies() {
-		if definition != nil && strings.EqualFold(definition.Name, slug) {
+		if definition != nil && (strings.EqualFold(definition.Name, slug) || strings.EqualFold(definition.URLPrefix(), slug)) {
 			return true
 		}
 	}

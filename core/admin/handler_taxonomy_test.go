@@ -77,7 +77,7 @@ func TestApplyTaxonomyReferenceCountsSortsPopularTermsFirst(t *testing.T) {
 
 func TestTaxonomyListTemplateRendersReferenceCount(t *testing.T) {
 	registry := content.NewRegistry()
-	def := content.TaxonomyDef{Name: "tag", Label: "Tag", LabelPlural: "Tags"}
+	def := content.TaxonomyDef{Name: "tag", Label: "Tag", LabelPlural: "Tags", RewriteSlug: "topic"}
 	registry.RegisterTaxonomy(def)
 	h := &Handler{svc: &Service{rbac: user.NewRBAC()}, registry: registry}
 	h.buildFuncMap()
@@ -108,6 +108,7 @@ func TestTaxonomyListTemplateRendersReferenceCount(t *testing.T) {
 		`class="tax-link-icon"`,
 		`rel="noopener noreferrer"`,
 		`aria-label="查看网站 — 热门"`,
+		`href="/topic/popular"`, // the public address, not the taxonomy's name
 	} {
 		if !strings.Contains(html, want) {
 			t.Fatalf("editable taxonomy name is missing %q: %s", want, html)

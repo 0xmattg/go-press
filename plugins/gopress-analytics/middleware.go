@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+
+	"github.com/0xmattg/go-press/pkg/textutil"
 )
 
 const (
@@ -231,11 +233,7 @@ func attribution(r *http.Request) (source, medium, campaign, referrerHost string
 }
 
 func cleanDimension(value string, max int) string {
-	value = strings.TrimSpace(value)
-	if len(value) > max {
-		value = value[:max]
-	}
-	return value
+	return textutil.Truncate(strings.TrimSpace(value), max, "")
 }
 
 func isBotUserAgent(ua string) bool {

@@ -746,6 +746,7 @@ func (b *BaseTheme) renderHome(c *gin.Context) {
 		}
 		seo := b.App.SEOBuilder().ForHome(desc)
 		ApplySiteOptionOverridesForRequest(c, b.App, &seo)
+		ApplyPageSEO(b.App.HookBus(), c, &seo, "")
 		data["SEO"] = seo
 	}
 
@@ -821,6 +822,7 @@ func (b *BaseTheme) renderArchive(c *gin.Context, route *rewrite.ResolvedRoute) 
 	if b.App.SEOBuilder() != nil && typeDef != nil {
 		seo := b.App.SEOBuilder().ForArchiveTitle(typeDef, LocalizedArchiveTitle(c, b.App.I18nManager(), typeDef))
 		ApplySiteOptionOverridesForRequest(c, b.App, &seo)
+		ApplyPageSEO(b.App.HookBus(), c, &seo, typeDef.Name)
 		data["SEO"] = seo
 	}
 
@@ -1024,12 +1026,18 @@ func (b *BaseTheme) renderTaxonomy(c *gin.Context, route *rewrite.ResolvedRoute)
 	data["TermSlug"] = route.TermSlug
 	data["TaxLabel"] = taxLabel
 	data["TermName"] = termName
+	termDescription := strings.TrimSpace(taxItem.Description)
+	data["TermDescription"] = termDescription
 	data["Items"] = b.taxonomyArchiveViews(c, items)
 
 	// Taxonomy archives are canonical landing pages, not filtered variants of
 	// a content-type archive. Give each term its own indexable SEO identity.
 	if b.App.SEOBuilder() != nil {
 		seo := b.App.SEOBuilder().ForTaxonomy(route.TaxSlug, termName, route.TermSlug)
+		if termDescription != "" {
+			seo.Description = rewrite.MetaDescription(termDescription)
+			seo.OGDescription = seo.Description
+		}
 		ApplySiteOptionOverridesForRequest(c, b.App, &seo)
 		if hooks := b.App.HookBus(); hooks != nil {
 			if filtered := hooks.ApplyFilter(hook.SEOTaxonomyMeta, seo, c, taxItem); filtered != nil {
@@ -1611,8 +1619,13 @@ func taxonomyViews(c *gin.Context, app App, items []taxonomy.Taxonomy) []map[str
 
 func taxonomyView(c *gin.Context, app App, item taxonomy.Taxonomy) map[string]interface{} {
 	url := rewrite.BuildTaxonomyURL(item.Taxonomy, item.Term.Slug)
-	if app != nil && app.I18nManager() != nil {
-		url = LanguagePrefixURL(c, app.I18nManager(), url)
+	if app != nil {
+		if rw := app.RewriteEngine(); rw != nil {
+			url = rw.BuildTaxonomyURL(item.Taxonomy, item.Term.Slug)
+		}
+		if app.I18nManager() != nil {
+			url = LanguagePrefixURL(c, app.I18nManager(), url)
+		}
 	}
 	return map[string]interface{}{
 		"ID": item.ID, "Name": item.Term.Name, "Slug": item.Term.Slug,
@@ -1928,6 +1941,18 @@ func ApplyContentMetaSEO(hookBus *hook.Bus, contentRepo *content.Repository, seo
 	}
 	result := hookBus.ApplyFilter(hook.SEOContentMeta, *seo, item, metaMap)
 	if updated, ok := result.(rewrite.SEOMeta); ok {
+		*seo = updated
+	}
+}
+
+// ApplyPageSEO runs the SEOPageMeta filter on the metadata of the home page
+// (contentType "") or of a content type archive, so plugins can add what core
+// does not know, such as the page's address in other languages.
+func ApplyPageSEO(hookBus *hook.Bus, c *gin.Context, seo *rewrite.SEOMeta, contentType string) {
+	if hookBus == nil || seo == nil {
+		return
+	}
+	if updated, ok := hookBus.ApplyFilter(hook.SEOPageMeta, *seo, c, contentType).(rewrite.SEOMeta); ok {
 		*seo = updated
 	}
 }

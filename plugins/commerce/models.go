@@ -104,9 +104,12 @@ type Order struct {
 	TaxTotal      int64
 	GrandTotal    int64
 	PaymentMethod string `gorm:"size:50"`
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
-	PaidAt        *time.Time
+	// Language is the language the buyer ordered in, used for e-mails about the
+	// order. Empty, as in older orders, means the site's default language.
+	Language  string `gorm:"size:20"`
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	PaidAt    *time.Time
 }
 
 func (Order) TableName() string { return tbl("orders") }

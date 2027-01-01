@@ -177,7 +177,7 @@ func (p *Plugin) ValidateSettings(settings map[string]string) error {
 	if p.repo == nil {
 		return nil
 	}
-	for _, taxonomyType := range supportedTranslatedTaxonomies {
+	for _, taxonomyType := range p.translatableTaxonomies() {
 		requested := strings.TrimSpace(settings[taxonomyModeOption(taxonomyType)])
 		if requested == taxonomyModeTranslatedOnly || p.taxonomyMode(taxonomyType) != taxonomyModeTranslatedOnly {
 			continue

@@ -229,7 +229,9 @@ Inside templates, prefer core URL helpers:
 <a href="{{taxonomyURL "category" .Slug}}">{{.Name}}</a>
 ```
 
-`archiveURL`, `contentURL`, and `taxonomyURL` consult the rewrite registry, so a later `rewrite_slug` change or content-type rename does not require template edits.
+`archiveURL`, `contentURL`, and `taxonomyURL` consult the rewrite registry, so a later `rewrite_slug` change or content-type rename does not require template edits. A taxonomy's address can differ from its name: `taxonomyURL "product_cat" .Slug` gives `/product-category/{term}`. Never write the taxonomy name into a link yourself.
+
+A taxonomy archive template receives the term's name as `TermName` and its description as `TermDescription`, which is empty when none was written. A theme service that looks a term up itself should call `taxonomy.Repository.FindByTypeAndSlug`, because a category and a tag can have the same slug.
 
 Dynamic archive pages also honor query-string filters for taxonomies declared on the content type. For example, a `post` type with `taxonomies = ["category", "tag"]` can be filtered with `/blog?category=industry-news` or `/blog?tag=cleanroom`. Query parameters for taxonomies not registered on that content type are ignored.
 

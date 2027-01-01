@@ -399,6 +399,7 @@ func New(cfg *config.Config, db *gorm.DB) *Engine {
 		cache.InvalidatePageCache(e.Cache)
 	})
 	e.PublicSubmissions = content.NewPublicSubmissionService(e.Content, e.Users, e.Registry, e.RBAC)
+	e.PublicSubmissions.SetChangeObserver(func() { cache.InvalidatePageCache(e.Cache) })
 	e.AgentTools = coreAgent.NewRegistry()
 	e.AgentPolicy = coreAgent.NewPolicy()
 	e.AgentCredentials = coreAgent.NewCredentialService(db, e.RBAC)

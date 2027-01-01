@@ -1,12 +1,10 @@
 package financialnews
 
 import (
-	"fmt"
 	"html/template"
 	"log"
 	"net/http"
 	"path/filepath"
-	"time"
 
 	coreI18n "github.com/0xmattg/go-press/core/i18n"
 	"github.com/0xmattg/go-press/core/menu"
@@ -133,23 +131,4 @@ func (h *Handler) About(c *gin.Context) {
 		return
 	}
 	h.render(c, "about", data)
-}
-
-// BlogPost renders a single blog post detail page.
-func (h *Handler) BlogPost(c *gin.Context, slug string) {
-	data, err := h.pageService.ForRequest(c).GetPostDetailData(slug)
-	if err != nil {
-		log.Printf("[financial-news] Error getting post detail: %v", err)
-		c.String(http.StatusNotFound, "Post not found")
-		return
-	}
-	h.render(c, "post_detail", data)
-}
-
-// Health returns a simple health check response.
-func (h *Handler) Health(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{
-		"status": "ok",
-		"time":   fmt.Sprintf("%v", time.Now().Format(time.RFC3339)),
-	})
 }

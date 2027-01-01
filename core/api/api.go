@@ -86,6 +86,10 @@ type contentDTO struct {
 	URL         string            `json:"url,omitempty"`
 }
 
+// apiTime formats a time in UTC, which the trailing Z stands for. Times from
+// the database are in the connection's time zone.
+func apiTime(t time.Time) string { return t.UTC().Format(time.RFC3339) }
+
 func toDTO(c *content.Content) contentDTO {
 	dto := contentDTO{
 		ID:        c.ID,
@@ -98,11 +102,11 @@ func toDTO(c *content.Content) contentDTO {
 		ImageURL:  c.ImageURL,
 		AuthorID:  c.AuthorID,
 		SortOrder: c.SortOrder,
-		CreatedAt: c.CreatedAt.Format("2006-01-02T15:04:05Z"),
-		UpdatedAt: c.UpdatedAt.Format("2006-01-02T15:04:05Z"),
+		CreatedAt: apiTime(c.CreatedAt),
+		UpdatedAt: apiTime(c.UpdatedAt),
 	}
 	if c.PublishedAt != nil {
-		s := c.PublishedAt.Format("2006-01-02T15:04:05Z")
+		s := apiTime(*c.PublishedAt)
 		dto.PublishedAt = &s
 	}
 	if len(c.Meta) > 0 {

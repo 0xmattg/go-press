@@ -62,3 +62,14 @@ func TestGenerateToFileCreatesParentDirectory(t *testing.T) {
 		t.Fatalf("generated sitemap missing homepage URL: %s", data)
 	}
 }
+
+// Items of a type without public pages are not listed. Without a repository,
+// looking for them would fail.
+func TestSitemapSkipsTypesWithoutPublicPages(t *testing.T) {
+	registry := content.NewRegistry()
+	registry.RegisterType(content.ContentTypeDef{Name: "inbox", Rewrite: content.RewriteRule{Slug: "inbox"}})
+	path := filepath.Join(t.TempDir(), "sitemap.xml")
+	if count, err := NewSitemapGenerator("https://example.com", registry, nil, NewEngine(registry)).GenerateToFile(path); err != nil || count != 1 {
+		t.Fatalf("GenerateToFile() = %d, %v, want only the home page", count, err)
+	}
+}

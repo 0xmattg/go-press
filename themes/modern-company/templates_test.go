@@ -388,7 +388,7 @@ func TestRichTextListsRestoreSemanticMarkers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(base), `/static/css/style.css?v=88`) {
+	if !strings.Contains(string(base), `/static/css/style.css?v=89`) {
 		t.Fatal("base template must invalidate the cached stylesheet after the list marker fix")
 	}
 }

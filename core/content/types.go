@@ -3,7 +3,10 @@
 
 package content
 
-import "sync"
+import (
+	"strings"
+	"sync"
+)
 
 // RewriteRule defines the public URL shape for a content type.
 //
@@ -140,12 +143,28 @@ type TemplateDef struct {
 // behave like tags. The distinction affects admin UI and how callers should
 // present term selection, not the underlying relationship table.
 type TaxonomyDef struct {
-	Name         string   `json:"name"`
+	Name string `json:"name"`
+	// RewriteSlug is the first path segment of term pages, for example
+	// "product-category" for /product-category/filters. Empty means Name, which
+	// stays the identity everywhere else: database rows, queries, templates and
+	// permissions.
+	RewriteSlug  string   `json:"rewrite_slug,omitempty"`
 	Label        string   `json:"label"`
 	LabelPlural  string   `json:"label_plural"`
 	ContentTypes []string `json:"content_types"` // which content types use this taxonomy
 	Hierarchical bool     `json:"hierarchical"`  // true = category-like, false = tag-like
 	MenuIcon     string   `json:"menu_icon"`     // optional: built-in icon key or raw SVG
+}
+
+// URLPrefix returns the first path segment of the taxonomy's term pages.
+func (d *TaxonomyDef) URLPrefix() string {
+	if d == nil {
+		return ""
+	}
+	if prefix := strings.Trim(strings.TrimSpace(d.RewriteSlug), "/"); prefix != "" {
+		return prefix
+	}
+	return d.Name
 }
 
 // Registry is the in-memory catalog of active content types and taxonomies.
@@ -232,6 +251,24 @@ func (r *Registry) GetTaxonomy(name string) *TaxonomyDef {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	return r.taxonomies[name]
+}
+
+// TaxonomyByURLPrefix returns the taxonomy whose term pages start with prefix,
+// or nil. Use it, not GetTaxonomy, to interpret a path segment. When two
+// taxonomies claim the same prefix, the first by name has it.
+func (r *Registry) TaxonomyByURLPrefix(prefix string) *TaxonomyDef {
+	if prefix == "" {
+		return nil
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	var found *TaxonomyDef
+	for _, t := range r.taxonomies {
+		if t.URLPrefix() == prefix && (found == nil || t.Name < found.Name) {
+			found = t
+		}
+	}
+	return found
 }
 
 // AllTypes returns a snapshot of all registered content type definitions.

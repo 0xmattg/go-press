@@ -175,7 +175,7 @@ func (s *Service) CreateUser(username, email, password, displayName, role string
 		Role:         role,
 		IsActive:     true,
 	}
-	return s.userRepo.Create(u)
+	return s.userRepo.CreateAccount(u)
 }
 
 func (s *Service) UpdateUserPassword(id uint, newPassword string) error {
